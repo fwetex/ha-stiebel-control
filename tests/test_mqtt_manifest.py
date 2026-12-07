@@ -21,10 +21,15 @@ class ModelManifestTests(unittest.TestCase):
         self.assertIn("heatingpump/HEIZMODUL_WPL/EL_AUFNAHMELEISTUNG_HEIZ_SUM_MWH/state", model)
 
     def test_existing_models_keep_common_ww_eco(self):
-        for name in ["wpl13e", "wpl10ac", "wpl17", "wpf10"]:
+        for name in ["wpl13e", "wpl17", "wpf10"]:
             with self.subTest(model=name):
                 common, _ = smoke.load_required_topics(name)
                 self.assertIn("heatingpump/MANAGER/WW_ECO/state", common)
+
+    def test_wpl10ac_excludes_manager_ww_eco(self):
+        # The WPM3 manager answers 0x8000 for WW_ECO; the KESSEL node only broadcasts it.
+        common, model = smoke.load_required_topics("wpl10ac")
+        self.assertNotIn("heatingpump/MANAGER/WW_ECO/state", common + model)
 
     def test_wpl18e_uses_the_wpl13e_manifest(self):
         self.assertEqual(smoke.load_required_topics("wpl18e"), smoke.load_required_topics("wpl13e"))
