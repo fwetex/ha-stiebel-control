@@ -1,5 +1,5 @@
 // Included by test_can_logic.cpp after the firmware and test helpers.
-TEST_CASE("model routes preserve defaults and WPL17 ownership", "[routes]") {
+TEST_CASE("model routes preserve defaults and CAN-B ownership", "[routes]") {
     for (const ModelProfile* model : {&kProfileGeneric, &kProfileWpl13e, &kProfileWpl18e, &kProfileTtl33}) {
         for (uint16_t index : {0x0013, 0x0a06, 0x010e}) {
             auto r = resolveSignalRoute(*model, index, cm_manager);
@@ -10,6 +10,13 @@ TEST_CASE("model routes preserve defaults and WPL17 ownership", "[routes]") {
     }
     for (uint16_t index : {0x0013, 0x0a06, 0x010e}) {
         auto r = resolveSignalRoute(kProfileWpl17, index, cm_manager);
+        CHECK(r.writeMember == cm_kessel_canb);
+        CHECK(r.readMember == cm_kessel_canb);
+        CHECK(r.stateMember == cm_kessel_canb);
+    }
+    // WPL 10 AC (WPM3): the two DHW registers live on the display node (0x201) as well
+    for (uint16_t index : {0x0013, 0x0a06}) {
+        auto r = resolveSignalRoute(kProfileWpl10ac, index, cm_manager);
         CHECK(r.writeMember == cm_kessel_canb);
         CHECK(r.readMember == cm_kessel_canb);
         CHECK(r.stateMember == cm_kessel_canb);
@@ -31,16 +38,19 @@ TEST_CASE("WPL9 DHW writes and feedback use CAN-B", "[routes]") {
 }
 
 TEST_CASE("configured DHW commands send short and extended register frames", "[routes][can]") {
-    const bool wpl9 = std::strcmp(HA_DEVICE_MODEL_STR, "wpl9") == 0;
-    const bool wpl17 = std::strcmp(HA_DEVICE_MODEL_STR, "wpl17") == 0;
-    const bool wpla7 = std::strcmp(HA_DEVICE_MODEL_STR, "wpla7") == 0;
-    const uint8_t writeFirst = (wpl9 || wpl17 || wpla7) ? 0x40 : 0x90;
-    const uint8_t writeSecond = (wpl9 || wpl17 || wpla7) ? 0x01 : 0x00;
+    const bool canb = kModel.canBDhwRoutes || kModel.canBRoutes;
+    const uint8_t writeFirst = canb ? 0x40 : 0x90;
+    const uint8_t writeSecond = canb ? 0x01 : 0x00;
     fake_can().sent.clear();
     writeConfiguredSignal(cm_manager, "EINSTELL_SPEICHERSOLLTEMP", "49");
-    REQUIRE(fake_can().sent.size() == 2);
+    // WPM3 keeps both Einstell registers in sync: write+read for 0x0013 and 0x0a06
+    REQUIRE(fake_can().sent.size() == (kModel.syncDhwSetpoints ? 4 : 2));
     CHECK(fake_can().sent[0] == std::vector<uint8_t>{writeFirst, writeSecond, 0x13, 0x01, 0xea, 0, 0});
     CHECK(fake_can().sent[1] == std::vector<uint8_t>{static_cast<uint8_t>(writeFirst + 1), writeSecond, 0x13, 0, 0, 0, 0});
+    if (kModel.syncDhwSetpoints) {
+        CHECK(fake_can().sent[2] == std::vector<uint8_t>{writeFirst, writeSecond, 0xfa, 0x0a, 0x06, 0x01, 0xea});
+        CHECK(fake_can().sent[3] == std::vector<uint8_t>{static_cast<uint8_t>(writeFirst + 1), writeSecond, 0xfa, 0x0a, 0x06, 0, 0});
+    }
     fake_can().sent.clear();
     writeConfiguredSignal(cm_manager, "EINSTELL_SPEICHERSOLLTEMP2", "49");
     REQUIRE(fake_can().sent.size() == 2);
@@ -96,4 +106,34 @@ TEST_CASE("WPL9 SG Ready adapter shares DHW destinations and keeps room writes",
     pacedSentBefore = false;
     pendingReadbackCount = 0;
     fake_millis() = 0;
+}
+
+TEST_CASE("WPM3: a DHW setpoint change writes both Einstell registers", "[routes][can]") {
+    if (!kModel.syncDhwSetpoints) return;
+    // The ECO register is not a separate setting on this model
+    CHECK_FALSE(writableNumberApplies("EINSTELL_SPEICHERSOLLTEMP2"));
+
+    // MQTT path: write + read for 0x0013, then write + read for 0x0a06
+    resetDiscoveryState();
+    fake_can().sent.clear();
+    CHECK(handleSetCommand("heatingpump/KESSEL_CANB/EINSTELL_SPEICHERSOLLTEMP/set", "49"));
+    REQUIRE(fake_can().sent.size() == 4);
+    CHECK(fake_can().sent[0][2] == 0x13);
+    CHECK(fake_can().sent[2][2] == 0xfa);
+    CHECK(fake_can().sent[2][3] == 0x0a);
+    CHECK(fake_can().sent[2][4] == 0x06);
+
+    // SG Ready path queues both registers on the WPM3 member
+    EspHomeSgReadyIO adapter;
+    pacedWriteCount = 0;
+    pendingReadbackCount = 0;
+    adapter.writeCanSignal("EINSTELL_SPEICHERSOLLTEMP", "50");
+    REQUIRE(pacedWriteCount == 2);
+    CHECK(pacedWrites[0].ei->Index == 0x0013);
+    CHECK(pacedWrites[1].ei->Index == 0x0a06);
+    CHECK(pacedWrites[0].writeCm == &CanMembers[cm_kessel_canb]);
+    CHECK(pacedWrites[1].writeCm == &CanMembers[cm_kessel_canb]);
+    pacedWriteCount = 0;
+    pendingReadbackCount = 0;
+    resetDiscoveryState();
 }

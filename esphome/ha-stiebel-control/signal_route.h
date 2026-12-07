@@ -21,8 +21,7 @@ struct SignalRoute {
 
 inline SignalRoute resolveSignalRoute(const ModelProfile& model, uint16_t index,
                                      CanMemberType fallback) {
-    // WPL9 test candidate: both DHW registers use CAN-B for writes and feedback.
-    // Valid live replies and actual WPM write acceptance still need capture.
+    // WPL9 and WPL 10 AC (WPM3): both DHW registers use CAN-B for writes and feedback.
     if (model.canBDhwRoutes && (index == 0x0013 || index == 0x0a06))
         return {cm_kessel_canb, cm_kessel_canb, cm_kessel_canb};
     // WPL17: DHW setpoints and the heating curve live on KESSEL_CANB.

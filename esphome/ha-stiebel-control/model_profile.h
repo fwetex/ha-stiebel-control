@@ -85,6 +85,9 @@ struct ModelProfile {
 
     bool wpmProgramLabels = false;    // WPL9 controller mode vocabulary
     bool wpmDisplayCounters = false;  // WPM counter family at 0x514
+    // WPM3 (WPL 10 AC): the active DHW setpoint may follow the ECO register, so a setpoint
+    // change writes both EINSTELL_SPEICHERSOLLTEMP (0x0013) and ...2 (0x0a06).
+    bool syncDhwSetpoints = false;
 
     constexpr bool heatingCurveWritable() const { return canBRoutes || wpmw2WritesVerified; }
 };
@@ -97,10 +100,15 @@ inline constexpr ModelProfile kProfileWpl17  {false, false,   true,  true,  fals
 // WPL18E polls the wpl13e table; WPMW II writes are not checked on its display yet
 inline constexpr ModelProfile kProfileWpl18e {true,  false,   false, false, false,  false,    false,    false,        false,   false};
 inline constexpr ModelProfile kProfileTtl33  {true,  true,    false, false, false,  false,    false,    false,        true,    true};
+// WPL 10 AC + WPM3: one heating circuit, DHW setpoints on the WPM3 display node (0x201), and
+// the two Einstell registers have to be written together (see syncDhwSetpoints).
+inline constexpr ModelProfile kProfileWpl10ac{false, false, true, false, true, false, false, false, false, false, false, false, true};
 inline constexpr ModelProfile kProfileWpla7  {false, false,   true,  false, true,   false,    false,    true,         false,   false};
 
 #if HA_MODEL_ID == HA_MODEL_ID_wpl9
 inline constexpr const ModelProfile& kModel = kProfileWpl9;
+#elif HA_MODEL_ID == HA_MODEL_ID_wpl10ac
+inline constexpr const ModelProfile& kModel = kProfileWpl10ac;
 #elif HA_MODEL_ID == HA_MODEL_ID_wpl13e
 inline constexpr const ModelProfile& kModel = kProfileWpl13e;
 #elif HA_MODEL_ID == HA_MODEL_ID_wpl17

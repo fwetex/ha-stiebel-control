@@ -350,6 +350,14 @@ void writeConfiguredSignal(CanMemberType fallback, const char* name, const char*
     const SignalRoute route = resolveSignalRoute(ei->Index, fallback);
     writeSignal(&CanMembers[route.writeMember], name, value);
     readSignal(&CanMembers[route.readMember], ei);
+    // WPM3: the active setpoint may follow the ECO register, so a setpoint change writes
+    // both Einstell registers (0x0013 and 0x0a06) with the same value.
+    if (kModel.syncDhwSetpoints && strcmp(name, "EINSTELL_SPEICHERSOLLTEMP") == 0) {
+        const ElsterIndex* eco = GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP2");
+        const SignalRoute ecoRoute = resolveSignalRoute(eco->Index, fallback);
+        writeSignal(&CanMembers[ecoRoute.writeMember], "EINSTELL_SPEICHERSOLLTEMP2", value);
+        readSignal(&CanMembers[ecoRoute.readMember], eco);
+    }
 }
 
 void updateTime(CanMember cm, const char *str_time)

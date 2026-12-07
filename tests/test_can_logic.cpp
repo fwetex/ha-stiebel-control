@@ -2551,7 +2551,9 @@ TEST_CASE("SG Ready IO: writes are queued and sent one at a time (#85)", "[sgrea
     fake_can().sent.clear();
     fake_millis() = 5000;
     sgReadyIO.writeCanSignal("PROGRAMMSCHALTER", LNAME_OPT_AUTOMATIK);
-    sgReadyIO.writeCanSignal("EINSTELL_SPEICHERSOLLTEMP", "55.0");
+    // A plain setpoint: the WPM3 DHW write queues a second register (sync), which would make
+    // this pacing test about the sync instead of the queue (#85).
+    sgReadyIO.writeCanSignal("RAUMSOLLTEMP_I", "21.0");
     CHECK(fake_can().sent.empty());                // nothing on the bus before the step
     REQUIRE(pacedWriteCount == 2);
 
@@ -2574,7 +2576,7 @@ TEST_CASE("SG Ready IO: writes are queued and sent one at a time (#85)", "[sgrea
     CHECK(pacedWrites[0].tries == 1);
 
     // no matching read-back: sent once more, then given up
-    updateSensor(CanMembers[cm_manager], GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP"), "48.0");
+    updateSensor(CanMembers[cm_manager], GetElsterIndex("RAUMSOLLTEMP_I"), "19.0");
     fake_millis() += PACED_WRITE_VERIFY_MS;
     pacedWriteStep();
     CHECK(fake_can().sent.size() == 3);
@@ -2747,9 +2749,10 @@ TEST_CASE("model profile: one place decides the model's capabilities (#94)", "[m
     CHECK(kModel.wpmw2 == wpmw2Switch);
     CHECK(kModel.wpmw2 == (m == "wpl13e" || m == "wpl18e" || m == "ttl33"));
     CHECK(kModel.wpmw2WritesVerified == (m == "wpl13e" || m == "ttl33"));
-    CHECK(kModel.canBDhwRoutes == (m == "wpl9" || m == "wpla7"));
+    CHECK(kModel.canBDhwRoutes == (m == "wpl9" || m == "wpla7" || m == "wpl10ac"));
     CHECK(kModel.canBRoutes == (m == "wpl17"));
-    CHECK(kModel.singleHeatingCircuit == (m == "wpl17" || m == "wpla7"));
+    CHECK(kModel.singleHeatingCircuit == (m == "wpl17" || m == "wpla7" || m == "wpl10ac"));
+    CHECK(kModel.syncDhwSetpoints == (m == "wpl10ac"));
     CHECK(kModel.perMemberEnergy == (m == "wpl17"));
     CHECK(kModel.ignoreUnusedIwsRuntime == (m == "wpl13e"));
     CHECK(kModel.defrostFromKessel == (m == "ttl33"));

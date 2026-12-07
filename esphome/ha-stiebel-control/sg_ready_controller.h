@@ -26,6 +26,14 @@
 #define SG_READY_AUTO_MODE   "Automatik"
 #endif
 
+// Operating mode for the EVU lock (standby). The WPM3 and the WPL9 controller call it
+// "Bereitschaftsbetrieb"; a plain "Bereitschaft" is refused by TranslateString() on those models.
+#if defined(HA_HAS_WPM_PROGRAM_LABELS) || defined(HA_CONTROLLER_WPM3)
+#define SG_READY_STANDBY_MODE "Bereitschaftsbetrieb"
+#else
+#define SG_READY_STANDBY_MODE "Bereitschaft"
+#endif
+
 // ============================================================================
 // IO INTERFACE — injected in production, stubbed in tests
 // ============================================================================
@@ -250,7 +258,7 @@ private:
         restoreRoom();
         state_.active = true;
         persistState();
-        io_.writeCanSignal("PROGRAMMSCHALTER", kModel.wpmProgramLabels ? "Bereitschaftsbetrieb" : "Bereitschaft");
+        io_.writeCanSignal("PROGRAMMSCHALTER", SG_READY_STANDBY_MODE);
     }
 
     void applyNormal() {

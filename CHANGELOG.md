@@ -7,6 +7,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+
+- **WPL 10 AC: the DHW setpoint entities move to the WPM3 device (`KESSEL_CANB`).** The WPM3 owns
+  the two Einstell registers, not the manager. Home Assistant creates new entity IDs for the DHW
+  setpoint; remove the old `MANAGER` entities. The ECO register is no longer a separate writable
+  number on this model — it is kept in sync with the DHW setpoint (its sensor stays).
+  See [ADR-0006](docs/adr/0006-wpl10ac-dhw-on-the-wpm3.md).
+
+### Fixed
+
+- **WPL 10 AC: a DHW setpoint change could be ignored by the heat pump.** The value was sent to the
+  manager and only to register 0x0013. On the WPM3 the active setpoint may follow the ECO register
+  0x0a06, so the pump kept the old value. Both registers are now written with the same value, on
+  the MQTT path and for SG Ready boosts (ADR-0006).
+- **WPL 10 AC: the EVU lock wrote an operating mode the WPM3 refuses.** State 1 sent
+  `Bereitschaft` (the WPM2 label); the WPM3 expects `Bereitschaftsbetrieb`, and
+  `TranslateString()` refused the frame, so the standby command never reached the bus.
+
 ## [2.9.0] — 2026-12-01
 
 This release adds the WPL-A 07 as a new model, corrects the WPL9 energy and runtime counters and

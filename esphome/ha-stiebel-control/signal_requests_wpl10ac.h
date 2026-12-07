@@ -16,6 +16,7 @@
  *
  * Member layout (verified via capture on CAN B / display):
  *   - KESSEL (0x180):  outside temp, DHW actual/setpoint, room setpoints
+ *   - KESSEL_CANB (0x201, the WPM3 display): DHW Einstell setpoints (0x0013/0x0a06)
  *   - MANAGER (0x480): clock, operating mode, EVU lock
  *   - HEIZMODUL (0x500): compressor/defrost state, energy counters
  *   - RAUMFERNFUEHLER_2 (0x401): room actual temperature (0x4ec7), humidity (0x4ec8)
@@ -42,8 +43,8 @@ extern const SignalRequest signalRequests[] = {
     {"KESSELSOLLTEMP",             FREQ_30S,   cm_kessel},
     {"SPEICHERISTTEMP",            FREQ_30S,   cm_kessel},   // DHW actual temperature
     {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel},
-    {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel},
-    {"EINSTELL_SPEICHERSOLLTEMP2", FREQ_10MIN, cm_kessel},
+    {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
+    {"EINSTELL_SPEICHERSOLLTEMP2", FREQ_10MIN, cm_kessel_canb},
 
     // ========================================================================
     // HEATING MODULE (0x500) — compressor/defrost state, verified

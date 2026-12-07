@@ -496,6 +496,10 @@ static bool writableNumberApplies(const WritableNumberConfig& config) {
         return kModel.wpmw2WritesVerified;
     if (strcmp(sig, "HEIZKURVE") == 0 && !kModel.heatingCurveWritable())
         return false;
+    // The WPM3 does not expose a separate ECO setting: it is kept in sync with the normal
+    // DHW setpoint by syncDhwSetpoints, so no second writable entity.
+    if (strcmp(sig, "EINSTELL_SPEICHERSOLLTEMP2") == 0 && kModel.syncDhwSetpoints)
+        return false;
     // WPMW II parameters 10/27/33/42/43 (WPL13E numbering)
     if (isWpmw2Parameter(sig) && !kModel.wpmw2WritesVerified)
         return false;
