@@ -152,7 +152,7 @@ TEST_CASE("writes: an unchanged value is not sent again", "[write]") {
     resetDiscoveryState();
     fake_can().sent.clear();
     writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.5");
-    REQUIRE(fake_can().sent.size() == 2);   // write + read-back
+    REQUIRE(fake_can().sent.size() == 2);  // write + read-back
     const uint32_t commands = writeCommands;
     const uint32_t skipped = writeSkipped;
 
@@ -174,7 +174,7 @@ TEST_CASE("writes: values compare as encoded on the bus", "[write]") {
     REQUIRE(fake_can().sent.size() == 2);
     fake_can().sent.clear();
     writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.0");
-    CHECK(fake_can().sent.empty());   // same encoded value
+    CHECK(fake_can().sent.empty());  // same encoded value
 }
 
 TEST_CASE("writes: a received value resets the baseline", "[write]") {

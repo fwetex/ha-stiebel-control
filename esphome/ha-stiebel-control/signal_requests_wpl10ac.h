@@ -31,38 +31,38 @@
 #include "signal_requests_base.h"
 
 extern const SignalRequest signalRequests[] = {
-    SIGNAL_REQUESTS_BASE   // date/time, EVU lock, operating mode, energy counters
-    {"WW_ECO",                     FREQ_1MIN,  cm_manager},  // DHW eco mode (was a YAML poller, #98)
+    SIGNAL_REQUESTS_BASE  // date/time, EVU lock, operating mode, energy counters
+    {"WW_ECO",                     FREQ_1MIN,  cm_manager    }, // DHW eco mode (was a YAML poller, #98)
 
     // ========================================================================
     // BOILER / KESSEL (0x180)
     // ========================================================================
-    {"AUSSENTEMP",                 FREQ_30S,   cm_kessel},
-    {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_kessel},
-    {"HILFSKESSELSOLL",            FREQ_30S,   cm_kessel},
-    {"KESSELSOLLTEMP",             FREQ_30S,   cm_kessel},
-    {"SPEICHERISTTEMP",            FREQ_30S,   cm_kessel},   // DHW actual temperature
-    {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel},
+    {"AUSSENTEMP",                 FREQ_30S,   cm_kessel     },
+    {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_kessel     },
+    {"HILFSKESSELSOLL",            FREQ_30S,   cm_kessel     },
+    {"KESSELSOLLTEMP",             FREQ_30S,   cm_kessel     },
+    {"SPEICHERISTTEMP",            FREQ_30S,   cm_kessel     }, // DHW actual temperature
+    {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel     },
     {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
     {"EINSTELL_SPEICHERSOLLTEMP2", FREQ_10MIN, cm_kessel_canb},
 
     // ========================================================================
     // HEATING MODULE (0x500) — compressor/defrost state, verified
     // ========================================================================
-    {"VERDAMPFERTEMP",             FREQ_30S,   cm_heizmodul},
-    {"WPVORLAUFIST",               FREQ_30S,   cm_heizmodul},   // flow temperature, Delta T input
-    {"ABTAUUNGAKTIV",              FREQ_1MIN,  cm_heizmodul},
+    {"VERDAMPFERTEMP",             FREQ_30S,   cm_heizmodul  },
+    {"WPVORLAUFIST",               FREQ_30S,   cm_heizmodul  }, // flow temperature, Delta T input
+    {"ABTAUUNGAKTIV",              FREQ_1MIN,  cm_heizmodul  },
 
     // ========================================================================
     // ROOM SETPOINTS — single member (MANAGER) to avoid duplicate/-255 entities
     // ========================================================================
-    {"RAUMSOLLTEMP_I",             FREQ_30S,   cm_manager},
-    {"RAUMSOLLTEMP_NACHT",         FREQ_30S,   cm_manager},
+    {"RAUMSOLLTEMP_I",             FREQ_30S,   cm_manager    },
+    {"RAUMSOLLTEMP_NACHT",         FREQ_30S,   cm_manager    },
 
     // ========================================================================
     // ENERGY COUNTERS (HEIZMODUL 0x500) — verified
     // ========================================================================
-    SIGNAL_REQUESTS_ENERGY_IWS   // daily and total energy counters (signal_requests_base.h)
+    SIGNAL_REQUESTS_ENERGY_IWS  // daily and total energy counters (signal_requests_base.h)
 };
 
 extern const size_t SIGNAL_REQUEST_COUNT_VALUE = sizeof(signalRequests) / sizeof(SignalRequest);
