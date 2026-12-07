@@ -399,7 +399,10 @@ inline void noteReceivedValue(const CanMember& cm, const ElsterIndex* ei, const 
 inline void logWriteStats() {
     static uint32_t lastMs = 0;
     const uint32_t now = millis();
-    if (lastMs == 0) { lastMs = now; return; }
+    if (lastMs == 0) {
+        lastMs = now;
+        return;
+    }
     if (now - lastMs < 600000UL) return;
     lastMs = now;
     ESP_LOGI("WRITE", "writes=%u skipped=%u tracked=%u", (unsigned)writeCommands,
@@ -447,7 +450,7 @@ void writeConfiguredSignal(CanMemberType fallback, const char* name, const char*
 inline bool isDigitChar(char c) { return c >= '0' && c <= '9'; }
 
 // "HH:MM:SS": exact length, separators, digits and ranges.
-inline bool isValidTimeString(const char *s) {
+inline bool isValidTimeString(const char* s) {
     if (!s || strlen(s) != 8) return false;
     if (s[2] != ':' || s[5] != ':') return false;
     for (int i = 0; i < 8; i++) {
@@ -465,7 +468,7 @@ inline int daysInMonth(int year, int month) {
 }
 
 // "YYYY-MM-DD": exact length, separators, digits, month 1-12 and the month's day count.
-inline bool isValidDateString(const char *s) {
+inline bool isValidDateString(const char* s) {
     if (!s || strlen(s) != 10) return false;
     if (s[4] != '-' || s[7] != '-') return false;
     for (int i = 0; i < 10; i++) {
@@ -579,13 +582,13 @@ void updateDate(CanMember cm, const char *str_date)
 // so an invalid time part never leaves a half-updated clock on the heat pump.
 // Surrounding whitespace is trimmed: MQTT clients append CR/LF and copy/paste can inject
 // non-breaking spaces.
-void updateDateTime(const char *dts) {
+void updateDateTime(const char* dts) {
     if (!dts || !*dts) {
         ESP_LOGW("SET_DATETIME", "Empty timestamp payload — refusing");
         return;
     }
 
-    const char *p = dts;
+    const char* p = dts;
     while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
     size_t n = strlen(p);
     while (n > 0 && (p[n - 1] == ' ' || p[n - 1] == '\t' || p[n - 1] == '\r' || p[n - 1] == '\n')) n--;

@@ -101,10 +101,10 @@ public:
         float originalDhwTemp = 0.0f;
         float originalRoomTemp = 0.0f;
         // Last values written to NVS, so persistState() skips unchanged saves.
-        bool  nvsValid        = false;
-        float nvsDhw          = 0.0f;
-        float nvsRoom         = 0.0f;
-        bool  nvsActive       = false;
+        bool nvsValid = false;
+        float nvsDhw = 0.0f;
+        float nvsRoom = 0.0f;
+        bool nvsActive = false;
     };
 
     explicit SgReadyController(ISgReadyIO& io) : io_(io) {}
