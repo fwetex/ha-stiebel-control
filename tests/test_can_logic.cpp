@@ -1579,6 +1579,207 @@ TEST_CASE("writeSignal: et_betriebsart with valid German string is sent", "[can]
     CHECK(fake_can().sent.size() == 1);
 }
 
+// ============================================================================
+// Clock and date: strict format validation, no partial writes
+// ============================================================================
+
+namespace {
+struct ClockWrite {
+    uint16_t index;
+    uint16_t raw;
+};
+
+// Writes on the MANAGER link, decoded from the frame layout: the write id of MANAGER
+// (0x480) is {0x90, 0x00}; long form (index > 0xff) is 0xFA <idx hi> <idx lo> <value hi>
+// <value lo>, short form is <idx lo> <value hi> <value lo>. Read requests use 0x91.
+std::vector<ClockWrite> managerClockWrites() {
+    std::vector<ClockWrite> out;
+    for (const auto& d : fake_can().sent) {
+        if (d.size() != 7 || d[0] != 0x90 || d[1] != 0x00) continue;
+        if (d[2] == 0xfa)
+            out.push_back({static_cast<uint16_t>((d[3] << 8) | d[4]),
+                           static_cast<uint16_t>((d[5] << 8) | d[6])});
+        else
+            out.push_back({static_cast<uint16_t>(d[2]),
+                           static_cast<uint16_t>((d[3] << 8) | d[4])});
+    }
+    return out;
+}
+}  // namespace
+
+TEST_CASE("isValidTimeString: only HH:MM:SS with valid ranges", "[datetime]") {
+    CHECK(isValidTimeString("17:30:00"));
+    CHECK(isValidTimeString("00:00:00"));
+    CHECK(isValidTimeString("23:59:59"));
+
+    CHECK_FALSE(isValidTimeString(nullptr));
+    CHECK_FALSE(isValidTimeString(""));
+    CHECK_FALSE(isValidTimeString("17:30"));
+    CHECK_FALSE(isValidTimeString("17:30:000"));
+    CHECK_FALSE(isValidTimeString("7:30:00"));
+    CHECK_FALSE(isValidTimeString("17 30 00"));
+    CHECK_FALSE(isValidTimeString("17.30:00"));  // separator at the first position
+    CHECK_FALSE(isValidTimeString("17:30.00"));  // separator at the second position
+    CHECK_FALSE(isValidTimeString("17:3x:00"));
+    CHECK_FALSE(isValidTimeString("24:00:00"));
+    CHECK_FALSE(isValidTimeString("17:60:00"));
+    CHECK_FALSE(isValidTimeString("17:30:60"));
+}
+
+TEST_CASE("isValidDateString: only YYYY-MM-DD with valid month and day", "[datetime]") {
+    CHECK(isValidDateString("2026-10-11"));
+    CHECK(isValidDateString("2000-01-01"));
+    CHECK(isValidDateString("2024-02-29"));
+
+    CHECK_FALSE(isValidDateString(nullptr));
+    CHECK_FALSE(isValidDateString(""));
+    CHECK_FALSE(isValidDateString("2026-10-1"));
+    CHECK_FALSE(isValidDateString("2026-1-01"));
+    CHECK_FALSE(isValidDateString("2026/10/11"));
+    CHECK_FALSE(isValidDateString("2026-10/11"));  // separator at the second position
+    CHECK_FALSE(isValidDateString("2026/10-11"));  // separator at the first position
+    CHECK_FALSE(isValidDateString("2026-1x-11"));
+    // digits and separators alone would accept these
+    CHECK_FALSE(isValidDateString("2026-00-11"));
+    CHECK_FALSE(isValidDateString("2026-13-11"));
+    CHECK_FALSE(isValidDateString("2026-10-00"));
+    CHECK_FALSE(isValidDateString("2026-10-32"));
+    CHECK_FALSE(isValidDateString("2026-04-31"));
+    CHECK_FALSE(isValidDateString("2026-02-30"));
+    CHECK_FALSE(isValidDateString("2025-02-29"));  // not a leap year
+    CHECK_FALSE(isValidDateString("1900-02-29"));  // century non-leap
+}
+
+TEST_CASE("updateTime: an invalid time never reaches the bus", "[datetime]") {
+    // A truncated or empty payload must not be parsed as a number and written.
+    for (const char* bad : {"", "17:30", "17:3", "17:3x", "7:30:00", "17 30 00",
+                            "24:00:00", "17:60:00", "17:30:60"}) {
+        INFO("payload: " << bad);
+        fake_can().sent.clear();
+        updateTime(CanMembers[cm_manager], bad);
+        CHECK(managerClockWrites().empty());
+    }
+
+    fake_can().sent.clear();
+    updateTime(CanMembers[cm_manager], nullptr);
+    CHECK(managerClockWrites().empty());
+}
+
+TEST_CASE("updateDate: an invalid date never reaches the bus", "[datetime]") {
+    for (const char* bad : {"", "2026-10-1", "2026-1-01", "2026/10/11", "11.10.2026",
+                            "2026-00-11", "2026-13-11", "2026-10-32", "2026-04-31",
+                            "2026-02-30", "2025-02-29"}) {
+        INFO("payload: " << bad);
+        fake_can().sent.clear();
+        updateDate(CanMembers[cm_manager], bad);
+        CHECK(managerClockWrites().empty());
+    }
+
+    fake_can().sent.clear();
+    updateDate(CanMembers[cm_manager], nullptr);
+    CHECK(managerClockWrites().empty());
+}
+
+TEST_CASE("updateTime: writes the time the way the model expects", "[datetime]") {
+    fake_can().sent.clear();
+    updateTime(CanMembers[cm_manager], "17:30:45");
+    const auto w = managerClockWrites();
+
+    if (kModel.wpmw2) {
+        // WPMW II takes hour and minute in one value (UHRZEIT, 0x0009); seconds restart at 0.
+        REQUIRE(w.size() == 1);
+        CHECK(w[0].index == 0x0009);
+        CHECK(w[0].raw == static_cast<uint16_t>((30 << 8) + 17));
+    } else {
+        REQUIRE(w.size() == 3);
+        CHECK(w[0].index == 0x0125);  // STUNDE
+        CHECK(w[0].raw == 0x1100);    // 17, little endian on the bus
+        CHECK(w[1].index == 0x0126);  // MINUTE
+        CHECK(w[1].raw == 0x1e00);    // 30
+        CHECK(w[2].index == 0x0127);  // SEKUNDE
+        CHECK(w[2].raw == 0x2d00);    // 45
+    }
+}
+
+TEST_CASE("updateDate: writes the date the way the model expects", "[datetime]") {
+    fake_can().sent.clear();
+    updateDate(CanMembers[cm_manager], "2026-10-11");
+    const auto w = managerClockWrites();
+
+    if (kModel.wpmw2) {
+        // WPMW II takes day and month in one value (DATUM, 0x000a) and needs JAHR afterwards.
+        REQUIRE(w.size() == 2);
+        CHECK(w[0].index == 0x000a);
+        CHECK(w[0].raw == static_cast<uint16_t>((11 << 8) + 10));
+        CHECK(w[1].index == 0x0124);  // JAHR
+        CHECK(w[1].raw == 0x1a00);    // 26
+    } else {
+        REQUIRE(w.size() == 3);
+        CHECK(w[0].index == 0x0124);  // JAHR
+        CHECK(w[0].raw == 0x1a00);    // 26
+        CHECK(w[1].index == 0x0123);  // MONAT
+        CHECK(w[1].raw == 0x0a00);    // 10
+        CHECK(w[2].index == 0x0122);  // TAG
+        CHECK(w[2].raw == 0x0b00);    // 11
+    }
+}
+
+TEST_CASE("updateDateTime: a valid timestamp writes date, then time", "[datetime]") {
+    fake_can().sent.clear();
+    updateDateTime("2026-10-11 17:30:45");
+    const auto w = managerClockWrites();
+
+    if (kModel.wpmw2) {
+        REQUIRE(w.size() == 3);
+        CHECK(w[0].index == 0x000a);  // DATUM
+        CHECK(w[1].index == 0x0124);  // JAHR
+        CHECK(w[2].index == 0x0009);  // UHRZEIT
+    } else {
+        REQUIRE(w.size() == 6);
+        CHECK(w[0].index == 0x0124);  // JAHR
+        CHECK(w[1].index == 0x0123);  // MONAT
+        CHECK(w[2].index == 0x0122);  // TAG
+        CHECK(w[3].index == 0x0125);  // STUNDE
+        CHECK(w[4].index == 0x0126);  // MINUTE
+        CHECK(w[5].index == 0x0127);  // SEKUNDE
+    }
+}
+
+TEST_CASE("updateDateTime: surrounding whitespace is trimmed", "[datetime]") {
+    fake_can().sent.clear();
+    updateDateTime("2026-10-11 17:30:45");
+    const auto clean = managerClockWrites();
+
+    for (const char* padded : {" 2026-10-11 17:30:45", "2026-10-11 17:30:45\r\n",
+                               "\t2026-10-11 17:30:45 \t"}) {
+        INFO("payload: " << padded);
+        fake_can().sent.clear();
+        updateDateTime(padded);
+        const auto got = managerClockWrites();
+        REQUIRE(got.size() == clean.size());
+        for (size_t i = 0; i < got.size(); ++i) {
+            CHECK(got[i].index == clean[i].index);
+            CHECK(got[i].raw == clean[i].raw);
+        }
+    }
+}
+
+TEST_CASE("updateDateTime: a malformed timestamp writes nothing", "[datetime]") {
+    for (const char* bad : {"", "2026-10-11", "2026-10-11 17:30", "2026-10-11T17:30:45",
+                            "2026-10-11 17:30:45:00", "2026-13-11 17:30:45",
+                            "2026-10-11 24:00:00", "17:30:45 2026-10-11"}) {
+        INFO("payload: " << bad);
+        fake_can().sent.clear();
+        updateDateTime(bad);
+        CHECK(managerClockWrites().empty());
+    }
+
+    // The date must not be written when the time part is invalid (no partial writes).
+    fake_can().sent.clear();
+    updateDateTime("2026-10-11 25:30:45");
+    CHECK(managerClockWrites().empty());
+}
+
 #ifdef HA_CAN_DEBUG_true
 // Frame observers (can_io.h) and the raw frame stream (can_debug.h).
 // Expected bytes from the Elster frame layout: read request to MANAGER 0x480 = {0x91, 0x00, ...}
