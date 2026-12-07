@@ -151,6 +151,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   length, separators and digits only, so `2026-13-99` was accepted and sent to the WPM. Dates are
   now range-checked, including days per month and leap years (`2026-02-30`, `2025-02-29`).
 
+### Security
+
+- **The OTA password was hardcoded in `common.yaml` and is therefore public.** It is now read from
+  `secrets.yaml` (`!secret ota_password`). The previously committed value must be treated as
+  compromised: set a new `ota_password` in your local `secrets.yaml`. The first upload to an
+  existing device has to authenticate with the old password (or be flashed over USB), because the
+  running firmware still expects the old one.
+
 ### Migration
 
 Friendly names, not entity IDs, are the stable reference here — Home Assistant derives the entity
