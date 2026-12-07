@@ -52,9 +52,10 @@ TEST_CASE("configured DHW commands send short and extended register frames", "[r
         CHECK(fake_can().sent[3] == std::vector<uint8_t>{static_cast<uint8_t>(writeFirst + 1), writeSecond, 0xfa, 0x0a, 0x06, 0, 0});
     }
     fake_can().sent.clear();
-    writeConfiguredSignal(cm_manager, "EINSTELL_SPEICHERSOLLTEMP2", "49");
+    // A different value: on the WPM3 the primary write above already set this register to 49
+    writeConfiguredSignal(cm_manager, "EINSTELL_SPEICHERSOLLTEMP2", "48");
     REQUIRE(fake_can().sent.size() == 2);
-    CHECK(fake_can().sent[0] == std::vector<uint8_t>{writeFirst, writeSecond, 0xfa, 0x0a, 0x06, 0x01, 0xea});
+    CHECK(fake_can().sent[0] == std::vector<uint8_t>{writeFirst, writeSecond, 0xfa, 0x0a, 0x06, 0x01, 0xe0});
     const uint8_t readFirst = static_cast<uint8_t>(writeFirst + 1);
     const uint8_t readSecond = writeSecond;
     CHECK(fake_can().sent[1] == std::vector<uint8_t>{readFirst, readSecond, 0xfa, 0x0a, 0x06, 0, 0});
@@ -123,6 +124,11 @@ TEST_CASE("WPM3: a DHW setpoint change writes both Einstell registers", "[routes
     CHECK(fake_can().sent[2][3] == 0x0a);
     CHECK(fake_can().sent[2][4] == 0x06);
 
+    // Repeating the same command costs nothing
+    fake_can().sent.clear();
+    CHECK(handleSetCommand("heatingpump/KESSEL_CANB/EINSTELL_SPEICHERSOLLTEMP/set", "49"));
+    CHECK(fake_can().sent.empty());
+
     // SG Ready path queues both registers on the WPM3 member
     EspHomeSgReadyIO adapter;
     pacedWriteCount = 0;
@@ -133,6 +139,65 @@ TEST_CASE("WPM3: a DHW setpoint change writes both Einstell registers", "[routes
     CHECK(pacedWrites[1].ei->Index == 0x0a06);
     CHECK(pacedWrites[0].writeCm == &CanMembers[cm_kessel_canb]);
     CHECK(pacedWrites[1].writeCm == &CanMembers[cm_kessel_canb]);
+    pacedWriteCount = 0;
+    pendingReadbackCount = 0;
+    resetDiscoveryState();
+}
+
+// ============================================================================
+// Write suppression: a repeated command costs no CAN frames (#37)
+// ============================================================================
+
+TEST_CASE("writes: an unchanged value is not sent again", "[write]") {
+    resetDiscoveryState();
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.5");
+    REQUIRE(fake_can().sent.size() == 2);   // write + read-back
+    const uint32_t commands = writeCommands;
+    const uint32_t skipped = writeSkipped;
+
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.5");
+    CHECK(fake_can().sent.empty());
+    CHECK(writeSkipped == skipped + 1);
+    CHECK(writeCommands == commands);
+
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "22.0");
+    CHECK(fake_can().sent.size() == 2);
+    CHECK(writeCommands == commands + 1);
+}
+
+TEST_CASE("writes: values compare as encoded on the bus", "[write]") {
+    resetDiscoveryState();
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21");
+    REQUIRE(fake_can().sent.size() == 2);
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.0");
+    CHECK(fake_can().sent.empty());   // same encoded value
+}
+
+TEST_CASE("writes: a received value resets the baseline", "[write]") {
+    resetDiscoveryState();
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.5");
+    // Change at the panel: the next broadcast/read-back reports 19.0
+    updateSensor(CanMembers[cm_manager], GetElsterIndex("RAUMSOLLTEMP_I"), "19.0");
+    fake_can().sent.clear();
+    writeConfiguredSignal(cm_manager, "RAUMSOLLTEMP_I", "21.5");
+    CHECK(fake_can().sent.size() == 2);
+}
+
+TEST_CASE("writes: SG Ready does not queue an unchanged value", "[write][sgready]") {
+    resetDiscoveryState();
+    sgReadyIO.writeCanSignal("RAUMSOLLTEMP_I", "21.0");
+    CHECK(pacedWriteCount == 1);
+    pacedWriteCount = 0;
+    sgReadyIO.writeCanSignal("RAUMSOLLTEMP_I", "21.0");
+    CHECK(pacedWriteCount == 0);
+    updateSensor(CanMembers[cm_manager], GetElsterIndex("RAUMSOLLTEMP_I"), "19.0");
+    sgReadyIO.writeCanSignal("RAUMSOLLTEMP_I", "21.0");
+    CHECK(pacedWriteCount == 1);
     pacedWriteCount = 0;
     pendingReadbackCount = 0;
     resetDiscoveryState();

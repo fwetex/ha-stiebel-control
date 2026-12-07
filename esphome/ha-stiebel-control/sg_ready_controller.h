@@ -100,6 +100,11 @@ public:
         bool  active          = false;
         float originalDhwTemp = 0.0f;
         float originalRoomTemp = 0.0f;
+        // Last values written to NVS, so persistState() skips unchanged saves.
+        bool  nvsValid        = false;
+        float nvsDhw          = 0.0f;
+        float nvsRoom         = 0.0f;
+        bool  nvsActive       = false;
     };
 
     explicit SgReadyController(ISgReadyIO& io) : io_(io) {}
@@ -250,7 +255,15 @@ private:
     }
 
     void persistState() {
+        if (state_.nvsValid && state_.nvsDhw == state_.originalDhwTemp &&
+            state_.nvsRoom == state_.originalRoomTemp && state_.nvsActive == state_.active) {
+            return;
+        }
         io_.saveBoostState(state_.originalDhwTemp, state_.originalRoomTemp, state_.active);
+        state_.nvsValid = true;
+        state_.nvsDhw = state_.originalDhwTemp;
+        state_.nvsRoom = state_.originalRoomTemp;
+        state_.nvsActive = state_.active;
     }
 
     void applyEvuLock() {

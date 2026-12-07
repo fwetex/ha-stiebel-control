@@ -286,10 +286,12 @@ interval:
           processCalculatedSensors();
 
   # Keep the retained SG Ready state/boost values fresh (survive a broker restart)
+  # and report how many write commands were suppressed (throttled to 10 min)
   - interval: 5min
     then:
       - lambda: |-
           publishSgReadyState();
+          logWriteStats();
 
   # Sends pending discovery configs (MQTT connect, HA birth, manual trigger) a few
   # at a time, then the cached states after a (re)connect; idle otherwise. There is

@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Changed
 
+- **A command that repeats a register's current value no longer sends CAN frames.** Setpoint and
+  mode writes compare against the last known value (written or received) and skip the write and its
+  read-back; the baseline follows received values, so a change made at the panel is still written.
+  Repeated SG Ready states cost nothing, and the SG Ready originals in NVS are only rewritten when
+  they change. Low-level writes (clock, raw access) always send. The interval log reports
+  `writes=… skipped=…` every ten minutes.
 - **WPL 10 AC: the DHW setpoint entities move to the WPM3 device (`KESSEL_CANB`).** The WPM3 owns
   the two Einstell registers, not the manager. Home Assistant creates new entity IDs for the DHW
   setpoint; remove the old `MANAGER` entities. The ECO register is no longer a separate writable

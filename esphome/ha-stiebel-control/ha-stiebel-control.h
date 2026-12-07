@@ -133,6 +133,8 @@ void updateSensor(const CanMember &cm, const ElsterIndex *ei, const std::string 
         return;
     }
     pacedWriteNoteValue(cm, ei, value);
+    // Keep the write-suppression baseline current for signals we have written once.
+    noteReceivedValue(cm, ei, value);
     if (isWpmw2Model() && timeProgramUpdate(cm, ei->Name, value)) return;   // shown as one text per day
     if (isIgnoredOnWpl13e(ei->Name)) return;
     if (isWpmw2Model() && strcmp(cm.Name, "HEIZMODUL") == 0) lastHeizmodulFrameMs = millis();

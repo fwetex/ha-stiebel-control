@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include "ElsterTable.h"
 #include "KElsterTable.h"
@@ -343,18 +344,94 @@ void writeSignal(const CanMember *cm, const char *elsterName, const char *str)
     return;
 }
 
+// ============================================================================
+// WRITE SUPPRESSION (#37): a command that repeats the value a register already
+// holds costs two frames for nothing (write + read-back). The baseline follows
+// received values as well, so a change made at the panel is not masked. Only
+// values written through writeConfiguredSignal() and the SG Ready adapter are
+// tracked; low-level writeSignal() (clock, raw access) always sends.
+// ============================================================================
+static std::unordered_map<uint64_t, std::string> lastWrittenValue;
+static uint32_t writeCommands = 0;
+static uint32_t writeSkipped = 0;
+
+inline void resetWriteCache() {
+    lastWrittenValue.clear();
+    writeCommands = 0;
+    writeSkipped = 0;
+}
+
+// Compare the value as it is encoded on the bus, so "53" and "53.0" match.
+inline bool writtenValueMatches(const ElsterIndex* ei, const char* want, const char* got) {
+    if (strcmp(want, got) == 0) return true;
+    const char* a = want;
+    const char* b = got;
+    const int va = TranslateString(a, ei->Type);
+    const int vb = TranslateString(b, ei->Type);
+    return va >= 0 && vb >= 0 && va == vb;
+}
+
+// True when the value still has to be written; records it as the new baseline.
+inline bool shouldWriteValue(const CanMember& cm, const ElsterIndex* ei, const char* value) {
+    if (!ei || !value) return false;
+    const uint64_t key = signalKey(cm, ei->Name);
+    auto it = lastWrittenValue.find(key);
+    if (it != lastWrittenValue.end() && writtenValueMatches(ei, value, it->second.c_str())) {
+        writeSkipped++;
+        return false;
+    }
+    lastWrittenValue[key] = value;
+    writeCommands++;
+    return true;
+}
+
+// Received values refresh the baseline for keys we have written once; unknown keys
+// cost no allocation on the receive path.
+inline void noteReceivedValue(const CanMember& cm, const ElsterIndex* ei, const std::string& value) {
+    if (!ei || value.empty()) return;
+    auto it = lastWrittenValue.find(signalKey(cm, ei->Name));
+    if (it != lastWrittenValue.end()) it->second = value;
+}
+
+// Called from the periodic SG Ready interval (5 min): how many write commands were
+// sent vs. suppressed, throttled to one line per ten minutes.
+inline void logWriteStats() {
+    static uint32_t lastMs = 0;
+    const uint32_t now = millis();
+    if (lastMs == 0) { lastMs = now; return; }
+    if (now - lastMs < 600000UL) return;
+    lastMs = now;
+    ESP_LOGI("WRITE", "writes=%u skipped=%u tracked=%u", (unsigned)writeCommands,
+             (unsigned)writeSkipped, (unsigned)lastWrittenValue.size());
+}
+
 // Use the same route for MQTT commands and the WPL9 SG Ready adapter.
 // Explicit read/writeSignal calls keep their original low-level semantics.
 void writeConfiguredSignal(CanMemberType fallback, const char* name, const char* value) {
     const ElsterIndex* ei = GetElsterIndex(name);
     const SignalRoute route = resolveSignalRoute(ei->Index, fallback);
-    writeSignal(&CanMembers[route.writeMember], name, value);
-    readSignal(&CanMembers[route.readMember], ei);
+    const bool sync = kModel.syncDhwSetpoints && strcmp(name, "EINSTELL_SPEICHERSOLLTEMP") == 0;
+    const ElsterIndex* eco = sync ? GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP2") : nullptr;
+    SignalRoute ecoRoute = {cm_manager, cm_manager, cm_manager};
+
+    bool writePrimary = shouldWriteValue(CanMembers[route.writeMember], ei, value);
+    bool writeEco = false;
+    if (sync) {
+        ecoRoute = resolveSignalRoute(eco->Index, fallback);
+        writeEco = shouldWriteValue(CanMembers[ecoRoute.writeMember], eco, value);
+    }
+    if (!writePrimary && !writeEco) {
+        ESP_LOGD("WRITE", "unchanged, not sending %s = %s", name, value);
+        return;
+    }
+
+    if (writePrimary) {
+        writeSignal(&CanMembers[route.writeMember], name, value);
+        readSignal(&CanMembers[route.readMember], ei);
+    }
     // WPM3: the active setpoint may follow the ECO register, so a setpoint change writes
     // both Einstell registers (0x0013 and 0x0a06) with the same value.
-    if (kModel.syncDhwSetpoints && strcmp(name, "EINSTELL_SPEICHERSOLLTEMP") == 0) {
-        const ElsterIndex* eco = GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP2");
-        const SignalRoute ecoRoute = resolveSignalRoute(eco->Index, fallback);
+    if (writeEco) {
         writeSignal(&CanMembers[ecoRoute.writeMember], "EINSTELL_SPEICHERSOLLTEMP2", value);
         readSignal(&CanMembers[ecoRoute.readMember], eco);
     }

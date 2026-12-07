@@ -479,6 +479,7 @@ static void resetDiscoveryState() {
     discoveredWritableNumbers.clear();
     discoveredWritableSelects.clear();
     invalidStreak.clear();
+    resetWriteCache();
     resetStateCache();
     fake_millis() = 0;
     mqtt_client_instance().connected = true;

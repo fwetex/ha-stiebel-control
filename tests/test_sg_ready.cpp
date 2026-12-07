@@ -64,6 +64,13 @@ struct FakeIO : ISgReadyIO {
         return false;
     }
 
+    int countSave() const {
+        int n = 0;
+        for (auto& c : calls)
+            if (c.type == "save") n++;
+        return n;
+    }
+
     int countCan(const std::string& signal) const {
         int n = 0;
         for (auto& c : calls)
@@ -458,4 +465,21 @@ TEST_CASE("state 2 mode: default Tagbetrieb, Automatik on request (#85)", "[sg_r
     c.setNormalAutomatik(true);
     c.applyState(2);
     CHECK(io.lastCan("PROGRAMMSCHALTER") == SG_READY_AUTO_MODE);
+}
+
+TEST_CASE("persistState: an unchanged state is not written to NVS again", "[sg_ready]") {
+    FakeIO io;
+    SgReadyController ctrl(io);
+
+    ctrl.applyState(SgReadyController::STATE_RECOMMENDED);
+    const int afterFirst = io.countSave();
+    REQUIRE(afterFirst == 1);
+
+    // A control source re-sending the same state must not wear the flash
+    ctrl.applyState(SgReadyController::STATE_RECOMMENDED);
+    CHECK(io.countSave() == afterFirst);
+
+    // A real change is persisted
+    ctrl.applyState(SgReadyController::STATE_NORMAL);
+    CHECK(io.countSave() == afterFirst + 1);
 }
