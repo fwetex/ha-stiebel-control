@@ -7,6 +7,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+
+- **The heat pump clock is set from one timestamp.** The button "WPM Datum & Uhrzeit übernehmen"
+  writes Home Assistant's current date and time, and `<device_name>/datetime/set` takes
+  `YYYY-MM-DD HH:MM:SS` for scripts and automations. Both validate the timestamp before writing
+  anything; an invalid date or time writes nothing. The device uses Home Assistant's timezone.
+  See [ADR-0007](docs/adr/0007-clock-from-one-validated-timestamp.md).
+
+### Changed
+
+- **A malformed date or time is refused instead of written.** `updateDate()` and `updateTime()` now
+  check the payload: wrong length, separators and out-of-range values (month, the month's day count
+  including leap years, hour, minute, second) are logged and dropped, and a null payload no longer
+  crashes the firmware. Previously a truncated value was parsed as a number and written.
+
+### Removed
+
+- **The two settings text sensors and both clock buttons are gone.** The "Wärmepumpe Datum Setpoint"
+  and "Wärmepumpe Uhrzeit Setpoint" sensors, the "Update Datum" and "Update Uhrzeit" buttons, and
+  `packages/ha_stiebel_control.yaml` (the `input_datetime` helpers) no longer exist. Use the new
+  button or `datetime/set` instead.
+
+### Upgrade notes
+
+- Remove the four entities above in Home Assistant and delete the `input_datetime.heatingpump_date` /
+  `input_datetime.heatingpump_time` helpers if you copied `packages/ha_stiebel_control.yaml`.
+  Automations that pressed one of the old buttons should press
+  `button.<device>_wpm_datum_uhrzeit_ubernehmen` instead; it sets date and time in one step.
+
 ## [2.9.0] — 2026-12-01
 
 This release adds the WPL-A 07 as a new model, corrects the WPL9 energy and runtime counters and
