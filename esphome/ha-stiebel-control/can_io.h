@@ -10,6 +10,7 @@
 #define CAN_IO_H
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -352,8 +353,56 @@ void writeConfiguredSignal(CanMemberType fallback, const char* name, const char*
     readSignal(&CanMembers[route.readMember], ei);
 }
 
+// ============================================================================
+// Clock and date: strict format validation before anything is written.
+// A truncated or empty payload (for example an unset Home Assistant helper) must
+// never be parsed as a number and sent to the heat pump.
+// ============================================================================
+
+inline bool isDigitChar(char c) { return c >= '0' && c <= '9'; }
+
+// "HH:MM:SS": exact length, separators, digits and ranges.
+inline bool isValidTimeString(const char *s) {
+    if (!s || strlen(s) != 8) return false;
+    if (s[2] != ':' || s[5] != ':') return false;
+    for (int i = 0; i < 8; i++) {
+        if (i != 2 && i != 5 && !isDigitChar(s[i])) return false;
+    }
+    return (s[0] - '0') * 10 + (s[1] - '0') < 24 && (s[3] - '0') * 10 + (s[4] - '0') < 60 && (s[6] - '0') * 10 + (s[7] - '0') < 60;
+}
+
+// Days in a month, honouring leap years, so "2026-02-30" and "2025-02-29" are rejected too.
+inline int daysInMonth(int year, int month) {
+    static const uint8_t daysPerMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month < 1 || month > 12) return 0;
+    if (month == 2 && (year % 4 == 0) && (year % 100 != 0 || year % 400 == 0)) return 29;
+    return daysPerMonth[month - 1];
+}
+
+// "YYYY-MM-DD": exact length, separators, digits, month 1-12 and the month's day count.
+inline bool isValidDateString(const char *s) {
+    if (!s || strlen(s) != 10) return false;
+    if (s[4] != '-' || s[7] != '-') return false;
+    for (int i = 0; i < 10; i++) {
+        if (i != 4 && i != 7 && !isDigitChar(s[i])) return false;
+    }
+
+    const int year = (s[0] - '0') * 1000 + (s[1] - '0') * 100 + (s[2] - '0') * 10 + (s[3] - '0');
+    const int month = (s[5] - '0') * 10 + (s[6] - '0');
+    const int day = (s[8] - '0') * 10 + (s[9] - '0');
+
+    if (month < 1 || month > 12) return false;
+    if (day < 1 || day > daysInMonth(year, month)) return false;
+    return true;
+}
+
 void updateTime(CanMember cm, const char *str_time)
 {
+    if (!isValidTimeString(str_time)) {
+        ESP_LOGW("SET_TIME", "Invalid time \"%s\" (expected \"HH:MM:SS\") — refusing (no partial writes)",
+                 str_time ? str_time : "(null)");
+        return;
+    }
     ESP_LOGI("WRITE UHRZEIT VIA BUTTON", "%s", str_time);
 
     // WPMW II: the manager ignores the single STUNDE/MINUTE/SEKUNDE writes but accepts UHRZEIT
@@ -394,6 +443,11 @@ void updateTime(CanMember cm, const char *str_time)
 
 void updateDate(CanMember cm, const char *str_date)
 {
+    if (!isValidDateString(str_date)) {
+        ESP_LOGW("SET_DATE", "Invalid date \"%s\" (expected \"YYYY-MM-DD\") — refusing (no partial writes)",
+                 str_date ? str_date : "(null)");
+        return;
+    }
     ESP_LOGI("WRITE DATUM VIA BUTTON", "%s", str_date);
 
     // WPMW II: DATUM (0x000a, day and month in one value) works but resets JAHR to 0 (2000);
@@ -433,6 +487,56 @@ void updateDate(CanMember cm, const char *str_date)
     readSignal(&cm, "MONAT");
     writeSignal(&cm, "TAG", cday);
     readSignal(&cm, "TAG");
+}
+
+// Set date and time from one "YYYY-MM-DD HH:MM:SS" timestamp (the sync button and the
+// MQTT <root>/datetime/set topic). Both halves are validated before anything is written,
+// so an invalid time part never leaves a half-updated clock on the heat pump.
+// Surrounding whitespace is trimmed: MQTT clients append CR/LF and copy/paste can inject
+// non-breaking spaces.
+void updateDateTime(const char *dts) {
+    if (!dts || !*dts) {
+        ESP_LOGW("SET_DATETIME", "Empty timestamp payload — refusing");
+        return;
+    }
+
+    const char *p = dts;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    size_t n = strlen(p);
+    while (n > 0 && (p[n - 1] == ' ' || p[n - 1] == '\t' || p[n - 1] == '\r' || p[n - 1] == '\n')) n--;
+    char buf[32];
+    if (n >= sizeof(buf)) n = sizeof(buf) - 1;
+    memcpy(buf, p, n);
+    buf[n] = '\0';
+
+    if (n != 19 || buf[10] != ' ') {
+        // Hex dump the first 32 bytes so invisible characters are visible in the log.
+        char hex[65];
+        const size_t hn = (n > 32) ? 32 : n;
+        for (size_t i = 0; i < hn; i++)
+            snprintf(hex + i * 2, 3, "%02x", static_cast<unsigned char>(buf[i]));
+        hex[hn * 2] = '\0';
+        ESP_LOGW("SET_DATETIME", "Invalid timestamp \"%s\" (len=%zu, hex=%s, expected \"YYYY-MM-DD HH:MM:SS\") — refusing",
+                 buf, n, hex);
+        return;
+    }
+
+    // Validate date (chars 0-9) and time (chars 11-18) separately: the helpers check exact
+    // lengths, so the full 19-char timestamp would fail both.
+    char dateBuf[11];
+    memcpy(dateBuf, buf, 10);
+    dateBuf[10] = '\0';
+    const bool dateOk = isValidDateString(dateBuf);
+    const bool timeOk = isValidTimeString(buf + 11);
+    if (!dateOk || !timeOk) {
+        ESP_LOGW("SET_DATETIME", "Invalid timestamp \"%s\" (dateOk=%d, timeOk=%d) — refusing",
+                 buf, static_cast<int>(dateOk), static_cast<int>(timeOk));
+        return;
+    }
+
+    ESP_LOGI("SET_DATETIME", "Setting WPM date/time to \"%s\"", buf);
+    updateDate(CanMembers[cm_manager], dateBuf);
+    updateTime(CanMembers[cm_manager], buf + 11);
 }
 
 #endif  // CAN_IO_H
