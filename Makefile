@@ -3,6 +3,11 @@
 
 # Extract model and MQTT credentials from local config files
 DEVICE_MODEL ?= $(shell grep 'device_model:' esphome/heatingpump.yaml | grep -v '^\s*\#' | head -1 | sed 's/.*"\(.*\)".*/\1/')
+# Fork-only: identify local builds in Home Assistant. Read by heatingpump.yaml via !env_var and
+# shown by the diagnostic text sensor in fork_build_info.yaml. A bare `esphome compile` reports
+# "unknown"; the Makefile targets pass the value through the environment.
+FW_GIT_HASH  ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null || echo unknown)
+export FW_GIT_HASH
 DEVICE_NAME  ?= $(or $(shell grep '^\s*device_name:' esphome/heatingpump.yaml | head -1 | sed 's/.*device_name: *"\{0,1\}\([a-z0-9-]*\).*/\1/'),heatingpump)
 MQTT_BROKER  ?= $(shell grep 'mqtt_broker:' esphome/secrets.yaml | sed 's/mqtt_broker:[[:space:]]*//' | tr -d '"')
 MQTT_USER    ?= $(shell grep 'mqtt_username:' esphome/secrets.yaml | sed 's/mqtt_username:[[:space:]]*//' | tr -d '"')
