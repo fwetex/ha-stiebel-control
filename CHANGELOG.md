@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Changed
 
+- **The fork-only setpoint aliases are gone.** `WW_SOLL` and `RAUM_SOLL` are not part of the upstream
+  entity set; use `EINSTELL_SPEICHERSOLLTEMP` (on the WPM3 / CAN-B device) and `RAUMSOLLTEMP_I`, or
+  the climate entities on the main device. Remove the stale entities in Home Assistant; retained
+  discovery configs can be cleared with `helperscripts/clean_mqtt_discovery.py`.
 - **A command that repeats a register's current value no longer sends CAN frames.** Setpoint and
   mode writes compare against the last known value (written or received) and skip the write and its
   read-back; the baseline follows received values, so a change made at the panel is still written.
