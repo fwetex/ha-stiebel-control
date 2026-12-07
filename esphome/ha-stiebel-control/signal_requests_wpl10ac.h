@@ -50,6 +50,7 @@ extern const SignalRequest signalRequests[] = {
     // HEATING MODULE (0x500) — compressor/defrost state, verified
     // ========================================================================
     {"VERDAMPFERTEMP",             FREQ_30S,   cm_heizmodul},
+    {"WPVORLAUFIST",               FREQ_30S,   cm_heizmodul},   // flow temperature, Delta T input
     {"ABTAUUNGAKTIV",              FREQ_1MIN,  cm_heizmodul},
 
     // ========================================================================

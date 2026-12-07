@@ -13,6 +13,8 @@
     "{root}/RAUMFERNFUEHLER_2/RAUMISTTEMP/state",
     "{root}/RAUMFERNFUEHLER_2/FEUCHTE/state",
     "{root}/HEIZMODUL/VERDAMPFERTEMP/state",
-    "{root}/HEIZMODUL/ABTAUUNGAKTIV/state"
+    "{root}/HEIZMODUL/ABTAUUNGAKTIV/state",
+    "{root}/HEIZMODUL/WPVORLAUFIST/state",
+    "{root}/calculated/delta_t_continuous/state"
   ]
 }
