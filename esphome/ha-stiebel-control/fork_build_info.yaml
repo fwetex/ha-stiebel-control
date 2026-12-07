@@ -1,0 +1,27 @@
+#
+#  Fork-only build identification.
+#
+#  The ESPHome integration exposes this text sensor in Home Assistant through the native API
+#  (the custom MQTT discovery does not cover native ESPHome entities). `fw_git_hash` comes from
+#  `!env_var FW_GIT_HASH`, which the Makefile fills with
+#  `git describe --tags --match 'v*' --always --dirty`. A bare `esphome compile` (dashboard)
+#  reports "unknown".
+#
+#  Self-contained package: heatingpump.yaml only lists it, and the upstream files (common.yaml,
+#  discovery.h) and CI stay untouched, so future upstream merges do not conflict here.
+#
+substitutions:
+  # Makefile: git describe; a bare `esphome compile` (dashboard) reports "unknown".
+  fw_git_hash: !env_var FW_GIT_HASH unknown
+
+text_sensor:
+  # Same entity name as the fork's previous build sensor, so Home Assistant updates it instead
+  # of leaving a stale "Firmware" entity behind.
+  - platform: template
+    name: "Firmware"
+    id: fw_build
+    icon: "mdi:source-branch"
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      return std::string("${fw_git_hash}") + " · " __DATE__ " " __TIME__;
