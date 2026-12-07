@@ -247,6 +247,12 @@ mqtt:
             ESP_LOGI("MQTT_CMD", "Manual discovery republish triggered");
             republishAllDiscoveries();
 
+    # Set the heat pump clock from one "YYYY-MM-DD HH:MM:SS" timestamp. Strictly
+    # validated; an invalid date or time writes nothing (see updateDateTime()).
+    - topic: ${device_name}/datetime/set
+      then:
+        - lambda: updateDateTime(x.c_str());
+
     # Every "<root>/<A>/<B>/set" command (writable numbers, selects, time programs) is
     # subscribed once in on_boot and dispatched by handleSetCommand() (#92).
 #########################################
@@ -314,21 +320,6 @@ interval:
 text_sensor:
   #########################################
   #                                       #
-  #   HOME ASSISTANT TEXT SENSOREN        #
-  #                                       #
-  #########################################
-  - platform: homeassistant
-    name: "Wärmepumpe Datum Setpoint"
-    id: warmepumpe_datum
-    entity_id: input_datetime.heatingpump_date
-
-  - platform: homeassistant
-    name: "Wärmepumpe Uhrzeit Setpoint"
-    id: warmepumpe_uhrzeit
-    entity_id: input_datetime.heatingpump_time
-
-  #########################################
-  #                                       #
   #   DIAGNOSE                            #
   #                                       #
   #########################################
@@ -358,29 +349,41 @@ text_sensor:
 
 #########################################
 #                                       #
+#   TIME (system time for the clock)    #
+#                                       #
+#########################################
+time:
+  # Home Assistant pushes its real timezone with every time sync (HA 2026.3+), and the
+  # device accepts it only while no explicit `timezone` is set. The build machine's zone
+  # (auto-detected by ESPHome) applies before the first sync or with an older HA; the WPM
+  # clock is written from this time, so a stale zone means a wrong clock on the heat pump.
+  - platform: homeassistant
+    id: wpm_time
+
+#########################################
+#                                       #
 #   BUTTON                              #
 #                                       #
 #########################################
 button:
   - platform: template
-    name: "Update Uhrzeit"
+    name: "WPM Datum & Uhrzeit übernehmen"
     internal: ${read_only}
-    id: update_uhrzeit
+    id: wpm_clock_sync
     icon: "mdi:clock-check"
     on_press:
       then:
         lambda: |-
-          updateTime(CanMembers[cm_manager], id(warmepumpe_uhrzeit).state.c_str());
-
-  - platform: template
-    name: "Update Datum"
-    internal: ${read_only}
-    id: update_datum
-    icon: "mdi:calendar-check"
-    on_press:
-      then:
-        lambda: |-
-          updateDate(CanMembers[cm_manager], id(warmepumpe_datum).state.c_str());
+          esphome::ESPTime t = id(wpm_time).now();
+          if (!t.is_valid() || t.year < 2000) {
+            ESP_LOGW("SET_DATETIME", "System time not synchronized yet (year=%d) — ignoring", (int)t.year);
+            return;
+          }
+          char dts[24];
+          snprintf(dts, sizeof(dts), "%04d-%02d-%02d %02d:%02d:%02d",
+                   (int)t.year, (int)t.month, (int)t.day_of_month,
+                   (int)t.hour, (int)t.minute, (int)t.second);
+          updateDateTime(dts);
 
   - platform: template
     name: "Republish MQTT Discoveries"

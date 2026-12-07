@@ -186,7 +186,6 @@ built-in TWAI controller (recommended) and a classic ESP32 (`esp32dev`) with an 
   - `lang_base.h` (German `LNAME_*`), `lang_en.h` (English overrides), `language_select.h`
   - `elster/ElsterTable.h` — `ElsterTable[]` (name, index, type, blacklist, hasMetadata) and
     `ElsterMetaTable[]` (HA metadata); `elster/KElsterTable.cpp/.h`, `elster/NUtils.*`, `elster/NTypes.h`
-- `packages/ha_stiebel_control.yaml` — HA helpers (clock/date sync). Docs: `docs/`, `SG_READY.md`.
 - `manuals/` — Stiebel PDFs; consult them for signal meaning.
 
 #### Firmware modules (`esphome/ha-stiebel-control/`, #109)

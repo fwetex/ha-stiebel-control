@@ -33,7 +33,7 @@ ha-stiebel-control/
 │       ├── ha-stiebel-control.h            # CAN entry points: processAndUpdate(), updateSensor()
 │       ├── signal_route.h                  # Signal key and model route (pure C++)
 │       ├── mqtt_publish.h                  # MQTT publish, publish-on-change state cache
-│       ├── can_io.h                        # Frame decode, read/write requests, read-back
+│       ├── can_io.h                        # Frame decode, read/write requests, read-back, clock
 │       ├── can_debug.h                     # Raw CAN frame stream over MQTT (opt-in: can_debug "true")
 │       ├── paced_writes.h                  # Paced write queue (SG Ready, time programs)
 │       ├── discovery.h                     # HA device blocks and discovery payloads
@@ -56,7 +56,6 @@ ha-stiebel-control/
 │           ├── KElsterTable.cpp/h          # Table lookup, value conversion
 │           └── NUtils.cpp/h, NTypes.h      # Utility functions and types
 ├── packages/
-│   ├── ha_stiebel_control.yaml             # HA helpers (input_datetime for clock sync)
 │   └── sg_ready_automation_example.yaml    # Example automation: E3DC → SG Ready
 ├── tests/
 │   ├── test_sg_ready.cpp                   # Catch2 tests for SgReadyController

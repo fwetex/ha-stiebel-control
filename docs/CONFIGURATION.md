@@ -368,6 +368,39 @@ The WPMW II keeps the settings of heating circuit 2 on the virtual bus member `M
 | Raumsoll HK2 Nacht Einstellung | `RAUMSOLLTEMP_NACHT` @ 0x602 | 10–30 °C, 0.5 K |
 | Heizkurve HK2 Einstellung | `HEIZKURVE` @ 0x602 | 0.1–3.0 |
 
+### Clock (date and time)
+
+The heat pump clock is set from Home Assistant's current time, not from text helpers.
+
+- **Button "WPM Datum & Uhrzeit übernehmen"** (native API entity, `button.<device>_wpm_datum_uhrzeit_ubernehmen`)
+  writes HA's date and time to the manager in one step. It is hidden with `read_only: "true"`.
+  If HA's time is not synchronized yet, the button logs a warning and writes nothing.
+- **MQTT `heatingpump/datetime/set`**, payload `YYYY-MM-DD HH:MM:SS`, e.g.
+  `heatingpump/datetime/set → "2026-12-08 03:00:00"`. Surrounding whitespace is trimmed.
+- Both paths validate the timestamp before writing: wrong length, separators or ranges (month 1–12,
+  the month's day count including leap years, `HH<24`, `MM<60`, `SS<60`) are refused, and an
+  invalid time part never leaves the date half-written on the pump.
+- The protocol differs by controller: WPMW II takes `UHRZEIT` and `DATUM`+`JAHR` as combined
+  values, other managers get `STUNDE`/`MINUTE`/`SEKUNDE` and `JAHR`/`MONAT`/`TAG`.
+- There is no built-in schedule; a drift correction is a HA automation that presses the button,
+  e.g. daily at 03:00:
+
+```yaml
+automation:
+  - alias: "Heat pump clock sync"
+    triggers:
+      - trigger: time
+        at: "03:00:00"
+    actions:
+      - action: button.press
+        target:
+          entity_id: button.heatingpump_wpm_datum_uhrzeit_ubernehmen
+```
+
+The device uses Home Assistant's timezone: HA pushes its zone with every time sync (HA 2026.3+).
+Without an explicit `timezone` in the ESPHome configuration the device accepts it; the timezone of
+the build machine only applies before the first sync or with an older HA.
+
 ---
 
 ## Read-Only Calculated Sensors
@@ -408,6 +441,13 @@ Examples:
 heatingpump/MANAGER/PROGRAMMSCHALTER/state       → "Tagbetrieb"
 heatingpump/MANAGER/EINSTELL_SPEICHERSOLLTEMP/set ← "55"
 heatingpump/KESSEL/SPEICHERISTTEMP/state         → "51.8"
+```
+
+Commands that are not one signal:
+```
+heatingpump/datetime/set                         ← "2026-12-08 03:00:00" (validated clock, see Clock)
+heatingpump/republish_discoveries                ← "go"
+heatingpump/reconnect                            ← any payload
 ```
 
 CAN members: `MANAGER` (0x480), `KESSEL` (0x180), `HEIZMODUL` (0x500)

@@ -17,3 +17,4 @@ numbered in order, written from `template.md`. When to write one: `AGENTS.md`.
 | [0004](0004-project-scope-in-docs-scope.md) | Project scope in docs/SCOPE.md | Accepted |
 | [0005](0005-bus-analysis-raw-access.md) | Bus analysis with raw read/write behind build flags | Accepted |
 | [0006](0006-wpl10ac-dhw-on-the-wpm3.md) | WPL 10 AC DHW setpoints live on the WPM3 (CAN-B) | Accepted |
+| [0007](0007-clock-from-one-validated-timestamp.md) | The heat pump clock is set from one validated timestamp | Accepted |

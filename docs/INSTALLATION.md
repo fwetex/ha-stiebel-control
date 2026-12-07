@@ -153,23 +153,9 @@ Ensure the MQTT integration is configured in HA:
 
 Entities from the heat pump will appear automatically — no manual configuration needed.
 
-### HA Helper Package (optional)
-
-The `packages/ha_stiebel_control.yaml` file adds `input_datetime` helpers used to set the
-heat pump's date and time from HA.
-
-Copy it to your HA config:
-```bash
-cp packages/ha_stiebel_control.yaml /config/packages/
-```
-
-Enable packages in `/config/configuration.yaml`:
-```yaml
-homeassistant:
-  packages: !include_dir_named packages
-```
-
-Restart Home Assistant.
+The clock is set with the button "WPM Datum & Uhrzeit übernehmen" or the MQTT topic
+`<device_name>/datetime/set`; no Home Assistant helpers or packages are required
+(see [CONFIGURATION.md](CONFIGURATION.md#clock-date-and-time)).
 
 ---
 
