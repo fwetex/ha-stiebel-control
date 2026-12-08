@@ -60,6 +60,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- **WPL 10 AC: the Delta T sensors published nothing.** The model requested `WPVORLAUFIST` from
+  the heating module but `RUECKLAUFISTTEMP` only from the boiler, and `deltaTInputs()` deliberately
+  pairs flow and return of **one** measuring circuit. The IWS pair was therefore never complete and
+  `delta_t_continuous` / `delta_t_running` stayed at the retained values of the previous firmware
+  (0.30 / −2.20 K), which looked like working sensors. The heating module answers 0x0016 with the
+  return temperature (25.4 °C on 2026-12-08), so the model now polls it there. The two measuring
+  circuits are not mixed anymore: the old fork's Delta T combined the IWS flow with the boiler's
+  circuit sensor.
 - **The `VERDAMPFERTEMP` and `VERDICHTER` sensors no longer claim a unit they do not have.** On the
   WPMW II and WPM3 managers, 0x0014 is not an evaporator temperature (it falls to −30 at standstill
   and rises to +58…+82 around a compressor start, then decays) and 0x07a8 is not a power reading
