@@ -140,7 +140,18 @@ TEST_CASE("applyState rejects invalid states", "[sg_ready]") {
     CHECK(io.calls.empty());
 }
 
-TEST_CASE("state 1 (EVU Lock): sets Bereitschaft, does not restore if not active", "[sg_ready]") {
+// The standby name is protocol, not display text: the WPM3 and WPL9 managers refuse the
+// WPMW II label ("Bereitschaft") in TranslateString(), so a wrong macro leaves the EVU lock
+// unwritten. Pin the literal per controller family instead of comparing the macro to itself.
+TEST_CASE("EVU Lock: the standby label matches the controller family", "[sg_ready]") {
+#if defined(HA_CONTROLLER_WPM3) || defined(HA_HAS_WPM_PROGRAM_LABELS)
+    CHECK(std::string(SG_READY_STANDBY_MODE) == "Bereitschaftsbetrieb");
+#else
+    CHECK(std::string(SG_READY_STANDBY_MODE) == "Bereitschaft");
+#endif
+}
+
+TEST_CASE("state 1 (EVU Lock): sets the standby mode, does not restore if not active", "[sg_ready]") {
     FakeIO io;
     SgReadyController ctrl(io);
 
