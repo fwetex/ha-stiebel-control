@@ -2118,8 +2118,8 @@ const ElsterIndex ElsterTable[] =
   { "EXV_OEFFNUNGSGRAD"                           , 0x07ca, 0               , false, false },
 #endif
   { "TIEFPASS_ND"                                 , 0x07cc, 0               , false, false },
-  { "ELEKTRONISCHE_ABTAUBEDARFSERKENNUNG"         , 0x07cd, 0               , false, false },
-  { "ELEKTRONISCHE_ABTAUENDEERKENNUNG"            , 0x07ce, 0               , false, false },
+  { "ELEKTRONISCHE_ABTAUBEDARFSERKENNUNG"         , 0x07cd, 0               , false, true  },
+  { "ELEKTRONISCHE_ABTAUENDEERKENNUNG"            , 0x07ce, 0               , false, true  },
   { "OEFFNUNGSGRAD_ABTAUEN"                       , 0x07cf, 0               , false, false },
   { "DRUCKDIFFERENZ_ABTAUEN"                      , 0x07d0, 0               , false, false },
   { "OEFFNUNGSGRAD_HANDBETRIEB"                   , 0x07d1, 0               , false, false },
@@ -2139,7 +2139,7 @@ const ElsterIndex ElsterTable[] =
   { "NIEDERDRUCK_MOP_ND"                          , 0x07df, 0               , false, false },
   { "GRENZDRUCK_ABTAUENDE"                        , 0x07e1, 0               , false, false },
   { "DAEMPFUNG_TAUTEMP_ABTAUAUSLOESUNG"           , 0x07e2, 0               , false, false },
-  { "TEMPERATURDIFFERENZ_ABTAUAUSLOESUNG"         , 0x07e3, 0               , false, false },
+  { "TEMPERATURDIFFERENZ_ABTAUAUSLOESUNG"         , 0x07e3, 0               , false, true  },
   { "FREIGABE_ABTAUERKENNUNG"                     , 0x07e4, 0               , false, false },
   { "BEGRENZUNG_HEISSGASTEMPERATUR"               , 0x07e5, 0               , false, false },
   { "P_FAKTOR_BEGRENZUNG_HEISSGASTEMPERATUR"      , 0x07e6, 0               , false, false },
@@ -4371,6 +4371,12 @@ const ElsterMeta ElsterMetaTable[] =
 #endif
   { 0x0806, "STARTS_ABTAUUNG", "Abtauungen gesamt", "sensor", "", "", "total_increasing", "mdi:snowflake-melt", NULL, NULL },
   { 0x0807, "ZEITDAUER_LETZTE_ABTAUUNG", "Dauer letzte Abtauung", "sensor", "duration", "s", "measurement", "mdi:timer-snowflake", NULL, NULL },
+  // Defrost diagnostics (read-only, WPL 10 AC): only these three answered on HEIZMODUL
+  // 0x500 (2026-12-08 scan; 0x05b5 answered 0x8000, the others not at all). The semantics
+  // is not verified, so no unit and no device class — Home Assistant keeps the raw number.
+  { 0x07cd, "ELEKTRONISCHE_ABTAUBEDARFSERKENNUNG", "Abtau Bedarfserkennung", "sensor", "", "", "measurement", "mdi:toggle-switch", NULL, NULL },
+  { 0x07ce, "ELEKTRONISCHE_ABTAUENDEERKENNUNG", "Abtau Endeerkennung", "sensor", "", "", "measurement", "mdi:toggle-switch", NULL, NULL },
+  { 0x07e3, "TEMPERATURDIFFERENZ_ABTAUAUSLOESUNG", "Abtau Ausloesedifferenz", "sensor", "", "", "measurement", "mdi:snowflake-melt", NULL, NULL },
 #ifdef HA_CONTROLLER_WPMW2
   { 0x0822, "VORLAUFISTTEMP_WP_IWS", LNAME_VORLAUFISTTEMP_WP_IWS, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
 #else

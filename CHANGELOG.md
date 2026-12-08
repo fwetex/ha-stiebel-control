@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- **WPL 10 AC: three defrost diagnostics are readable.** The model polls
+  `ELEKTRONISCHE_ABTAUBEDARFSERKENNUNG`, `ELEKTRONISCHE_ABTAUENDEERKENNUNG` and
+  `TEMPERATURDIFFERENZ_ABTAUAUSLOESUNG` every minute and publishes them without a unit or
+  device class: their meaning is not verified on the device yet. Read-only — no write path, no
+  button. Together with `STARTS_ABTAUUNG` and `ZEITDAUER_LETZTE_ABTAUUNG` they make the defrost
+  behaviour measurable (when it starts, when it counts as finished, whether it is demand- or
+  time-driven). The other defrost registers of the Elster table were tried and dropped: on this
+  model they answer `0x8000` or not at all.
 - **WPL 10 AC: "Abtauung läuft" now reports a running defrost.** The model polls
   `ZEITDAUER_LETZTE_ABTAUUNG` (0x0807, 1/min) and `STARTS_ABTAUUNG` (0x0806, every 30 min) from
   the heating module, the same source the WPL13E uses: the duration is 0 while a defrost runs.
