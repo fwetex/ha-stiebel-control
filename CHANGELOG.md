@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- **WPL 10 AC: "Abtauung läuft" now reports a running defrost.** The model polls
+  `ZEITDAUER_LETZTE_ABTAUUNG` (0x0807, 1/min) and `STARTS_ABTAUUNG` (0x0806, every 30 min) from
+  the heating module, the same source the WPL13E uses: the duration is 0 while a defrost runs.
+  The calculated binary sensor existed for every model but could never switch on here, because
+  nothing polled its input. Verified on the WPL 10 AC (`…/ABTAUUNGAKTIV` stays off, the duration
+  answered 280 s).
 - **The heat pump clock is set from one timestamp.** The button "WPM Datum & Uhrzeit übernehmen"
   writes Home Assistant's current date and time, and `<device_name>/datetime/set` takes
   `YYYY-MM-DD HH:MM:SS` for scripts and automations. Both validate the timestamp before writing
@@ -46,6 +52,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- **The `VERDAMPFERTEMP` and `VERDICHTER` sensors no longer claim a unit they do not have.** On the
+  WPMW II and WPM3 managers, 0x0014 is not an evaporator temperature (it falls to −30 at standstill
+  and rises to +58…+82 around a compressor start, then decays) and 0x07a8 is not a power reading
+  (0.8 while the compressor stood still). Both are published without `device_class` and unit, like
+  the WPMW II already was; the other models keep `°C` and `W` until someone measures there.
 - **WPL 10 AC: a DHW setpoint change could be ignored by the heat pump.** The value was sent to the
   manager and only to register 0x0013. On the WPM3 the active setpoint may follow the ECO register
   0x0a06, so the pump kept the old value. Both registers are now written with the same value, on
@@ -56,6 +67,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Upgrade notes
 
+- The `VERDAMPFERTEMP` and `VERDICHTER` sensors lose their unit and device class on the WPMW II and
+  WPM3 models. The entity IDs and values stay, but Home Assistant can no longer keep their
+  long-term statistics in the same unit: delete those statistics under Developer tools →
+  Statistics (or let Home Assistant ask once) if you used them.
 - Remove the four entities above in Home Assistant and delete the `input_datetime.heatingpump_date` /
   `input_datetime.heatingpump_time` helpers if you copied `packages/ha_stiebel_control.yaml`.
   Automations that pressed one of the old buttons should press

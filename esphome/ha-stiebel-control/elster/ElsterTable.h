@@ -222,13 +222,10 @@ const ElsterIndex ElsterTable[] =
   { "VERSTELLTE_RAUMSOLLTEMP"                     , 0x0012, et_dec_val      , false, false },
 #endif
   { "EINSTELL_SPEICHERSOLLTEMP"                   , 0x0013, et_dec_val      , false, true  },
-#ifdef HA_CONTROLLER_WPMW2
-  // WPL13E IWS: not an evaporator temperature. Falls to -30 at standstill (outside +5 °C), rises to +58..+76 within
-  // minutes of a compressor start, then decays. Meaning unknown; published without unit.
+  // Not an evaporator temperature: falls to -30 at standstill (outside +5 °C), rises to
+  // +58..+76 within minutes of a compressor start, then decays (WPL13E IWS). The WPM3 of the
+  // WPL 10 AC shows the same 70 -> -36 -> 82. Meaning unknown; published without unit.
   { "VERDAMPFERTEMP"                              , 0x0014, et_byte         , false, true  },
-#else
-  { "VERDAMPFERTEMP"                              , 0x0014, et_byte         , false, true  },
-#endif
   { "SAMMLERSOLLTEMP"                             , 0x0015, et_dec_val      , false, false },
   { "RUECKLAUFISTTEMP"                            , 0x0016, et_dec_val      , false, true  },
   { "SPEICHER_UNTEN_TEMP"                         , 0x0017, et_dec_val      , false, false },
@@ -4222,7 +4219,8 @@ const ElsterMeta ElsterMetaTable[] =
 #else
 #endif
   { 0x0013, "EINSTELL_SPEICHERSOLLTEMP", LNAME_EINSTELL_SPEICHERSOLLTEMP, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPM3)
+  // Unknown meaning (see the table row): no unit and no device class, so HA keeps the raw number.
   { 0x0014, "VERDAMPFERTEMP", LNAME_VERDAMPFERTEMP, "sensor", NULL, NULL, "measurement", "mdi:help-circle-outline", NULL, NULL },
 #else
   { 0x0014, "VERDAMPFERTEMP", LNAME_VERDAMPFERTEMP, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
@@ -4336,7 +4334,7 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x07a7, "ANZEIGE_NIEDERDRUCK", LNAME_ANZEIGE_NIEDERDRUCK, "sensor", "pressure", "bar", "measurement", "mdi:gauge", NULL, NULL },
 #else
 #endif
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPM3)
   { 0x07a8, "VERDICHTER", LNAME_VERDICHTER, "sensor", NULL, NULL, "measurement", "mdi:pump", NULL, NULL },
 #else
   { 0x07a8, "VERDICHTER", LNAME_VERDICHTER, "sensor", "power", "W", "measurement", "mdi:pump", NULL, NULL },
