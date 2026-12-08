@@ -49,6 +49,10 @@ extern const SignalRequest signalRequests[] = {
     // ========================================================================
     // HEATING MODULE (0x500) — compressor/defrost state, verified
     // ========================================================================
+    // Fault code of the heat pump module (IWS), decoded via ErrorList (0 = "Keine Stoerung").
+    // Raw reads 2026-12-08: 0x500 answers the real code (0x0000, no fault); MANAGER, KESSEL
+    // and KESSEL_CANB answer the placeholder 0x00fa on this index, so it is requested here only.
+    {"FEHLERMELDUNG",                       FREQ_1MIN,  cm_heizmodul  },
     {"VERDAMPFERTEMP",                      FREQ_30S,   cm_heizmodul  },
     {"WPVORLAUFIST",                        FREQ_30S,   cm_heizmodul  }, // flow temperature, Delta T input
     // Return temperature from the same member: deltaTInputs() only pairs sensors of one
