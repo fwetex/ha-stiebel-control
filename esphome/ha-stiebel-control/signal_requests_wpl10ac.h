@@ -52,6 +52,11 @@ extern const SignalRequest signalRequests[] = {
     {"VERDAMPFERTEMP",             FREQ_30S,   cm_heizmodul  },
     {"WPVORLAUFIST",               FREQ_30S,   cm_heizmodul  }, // flow temperature, Delta T input
     {"ABTAUUNGAKTIV",              FREQ_1MIN,  cm_heizmodul  },
+    {"STARTS_ABTAUUNG",            FREQ_30MIN, cm_heizmodul  },
+    // 0 while a defrost runs (calculated abtauung_laeuft), the same source the WPL13E uses.
+    // Both registers answer on 0x500 (280 s / 5494 on 2026-12-08); that the duration drops to
+    // 0 during a defrost is still to be observed on a WPM3.
+    {"ZEITDAUER_LETZTE_ABTAUUNG",  FREQ_1MIN,  cm_heizmodul  },
 
     // ========================================================================
     // ROOM SETPOINTS — single member (MANAGER) to avoid duplicate/-255 entities

@@ -484,3 +484,38 @@ TEST_CASE("FESTWERT (0x01c0) decodes as a tenths setpoint (#135)", "[kelster]") 
     SetValueType(val, ei->Type, 0x0000);  // fixed-value mode off
     CHECK(std::string(val) == "0.0");
 }
+
+// 0x0014 and 0x07a8 do not carry what their names suggest. Upstream documented for the WPMW II
+// that 0x0014 is no evaporator temperature (falls to -30 at standstill, rises to +58..+76 around
+// a compressor start, then decays) and published it without a unit; the WPM3 of the WPL 10 AC
+// shows the same 70 -> -36 -> 82. 0x07a8 is no power reading either (0.8 while the compressor
+// stood still). Both are published without a unit on the WPM II and WPM3 families; the other
+// models keep the upstream metadata until someone measures there.
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPM3)
+TEST_CASE("WPM II / WPM3: 0x0014 and 0x07a8 are published without a unit", "[kelster][metadata]") {
+    const ElsterMeta* evap = GetElsterMeta(GetElsterIndex("VERDAMPFERTEMP"));
+    REQUIRE(evap != nullptr);
+    CHECK(std::string(evap->unit ? evap->unit : "") == "");
+    CHECK(std::string(evap->haDeviceClass ? evap->haDeviceClass : "") == "");
+    CHECK(std::string(evap->icon) == "mdi:help-circle-outline");
+
+    const ElsterMeta* comp = GetElsterMeta(GetElsterIndex("VERDICHTER"));
+    REQUIRE(comp != nullptr);
+    CHECK(std::string(comp->unit ? comp->unit : "") == "");
+    CHECK(std::string(comp->haDeviceClass ? comp->haDeviceClass : "") == "");
+}
+#else
+TEST_CASE("other models keep the upstream metadata of 0x0014 and 0x07a8", "[kelster][metadata]") {
+    const ElsterMeta* evap = GetElsterMeta(GetElsterIndex("VERDAMPFERTEMP"));
+    REQUIRE(evap != nullptr);
+    CHECK(std::string(evap->unit ? evap->unit : "") ==
+          "\xC2\xB0"
+          "C");
+    CHECK(std::string(evap->haDeviceClass ? evap->haDeviceClass : "") == "temperature");
+
+    const ElsterMeta* comp = GetElsterMeta(GetElsterIndex("VERDICHTER"));
+    REQUIRE(comp != nullptr);
+    CHECK(std::string(comp->unit ? comp->unit : "") == "W");
+    CHECK(std::string(comp->haDeviceClass ? comp->haDeviceClass : "") == "power");
+}
+#endif
