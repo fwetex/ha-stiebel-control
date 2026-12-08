@@ -60,7 +60,10 @@ extern const SignalRequest signalRequests[] = {
     // KESSEL RUECKLAUFISTTEMP below stays for its entity/fallback; main's old Delta T mixed
     // the IWS flow with that Kessel sensor, which is why it looked alive there.
     {"RUECKLAUFISTTEMP",                    FREQ_30S,   cm_heizmodul  },
-    {"ABTAUUNGAKTIV",                       FREQ_1MIN,  cm_heizmodul  },
+    // ABTAUUNGAKTIV (0x0061) is not requested: it carries 0x0200 while the compressor runs
+    // (raw read 2026-12-08, same finding as on the WPL13E). That is no bool, so it decodes to
+    // "?" and updateSensor() drops it - the entity could only ever show a frozen "off".
+    // The defrost is reported by calculated abtauung_laeuft (ZEITDAUER_LETZTE_ABTAUUNG).
     {"STARTS_ABTAUUNG",                     FREQ_30MIN, cm_heizmodul  },
     // 0 while a defrost runs (calculated abtauung_laeuft), the same source the WPL13E uses.
     // Both registers answer on 0x500 (280 s / 5494 on 2026-12-08); that the duration drops to

@@ -59,6 +59,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Removed
 
+- **WPL 10 AC: the "Abtauung Aktiv" entity is gone.** The model polled `ABTAUUNGAKTIV` (0x0061) for
+  it, but the register carries `0x0200` while the compressor runs (raw read 2026-12-08, the same
+  finding as on the WPL13E) and is therefore no on/off value. The firmware drops such a value
+  instead of publishing it, so Home Assistant could only ever show the last decodable state — a
+  permanently "off" entity that says nothing. The running defrost is reported by the calculated
+  "Abtauung läuft" sensor, which derives from `ZEITDAUER_LETZTE_ABTAUUNG`. Remove the entity from
+  Home Assistant if it is still listed (the discovery config is cleared by the cleanup script).
 - **The two settings text sensors and both clock buttons are gone.** The "Wärmepumpe Datum Setpoint"
   and "Wärmepumpe Uhrzeit Setpoint" sensors, the "Update Datum" and "Update Uhrzeit" buttons, and
   `packages/ha_stiebel_control.yaml` (the `input_datetime` helpers) no longer exist. Use the new
