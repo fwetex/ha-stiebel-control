@@ -56,6 +56,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   setpoint; remove the old `MANAGER` entities. The ECO register is no longer a separate writable
   number on this model — it is kept in sync with the DHW setpoint (its sensor stays).
   See [ADR-0006](docs/adr/0006-wpl10ac-dhw-on-the-wpm3.md).
+- **WPL-A 07: the display counters are enabled.** `wpla7` reads the WPM display counters
+  (`wpmDisplayCounters`, `HA_HAS_WPM_DISPLAY_COUNTERS`) from HEIZMODUL_WPL (0x514), as `wpl9` does
+  since #113: energy totals and day values, NHZ heat, compressor runtimes (0x4efb, 0x4efd, 0x4f06,
+  whole hours) and the lifetime compressor starts (0x4ef0/0x4ef1). The WPL-A 07 answers the energy
+  registers on 0x500 and 0x514 with identical values; 0x514 is used for both models. Evidence:
+  display check 2026-11-20 and 2026-11-22, live read of all 25 members 2026-11-28 and a hardware
+  smoke run of this change on 2026-12-01 ([#119](https://github.com/bullitt186/ha-stiebel-control/issues/119),
+  thanks to @bastard-GIT, [#169](https://github.com/bullitt186/ha-stiebel-control/pull/169)). The
+  NHZ part is not checked on this unit: its NHZ heat meters stay at 0. The `wpl9` mode labels
+  (`wpmProgramLabels`) are not enabled for `wpla7`, which keeps the WPM3 names.
 
 ### Removed
 
@@ -104,6 +114,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   `input_datetime.heatingpump_time` helpers if you copied `packages/ha_stiebel_control.yaml`.
   Automations that pressed one of the old buttons should press
   `button.<device>_wpm_datum_uhrzeit_ubernehmen` instead; it sets date and time in one step.
+
+### Upgrade notes — WPL-A 07 (`wpla7`) display counters
+
+- The energy total/day sensors of `wpla7` use the `stiebel_calculated_wpl9_*` unique IDs and
+  `<device_name>/calculated/wpl9_*` topics (the names are shared with `wpl9`). The totals show the register
+  sum plus today's day value, as the display does. New entities: NHZ totals, compressor runtimes, lifetime
+  compressor starts. Raw `EL_*`/`WAERMEERTRAG_*` inputs move from HEIZMODUL (0x500) to HEIZMODUL_WPL
+  (0x514). COP uses NHZ heat on both sides (with NHZ at 0 the formula reduces to heat / electricity).
+  Check Energy dashboard and `utility_meter` sources, and remove obsolete retained discovery configs as
+  described in [WPL9 counter migration](docs/WPL9_COUNTER_MIGRATION.md).
 
 ## [2.9.0] — 2026-12-01
 

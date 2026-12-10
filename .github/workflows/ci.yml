@@ -31,6 +31,10 @@ jobs:
         if: matrix.model == 'wpl9'
         run: make test-wpl9-polling
 
+      - name: Verify WPL-A 07 polling sources
+        if: matrix.model == 'wpla7'
+        run: make test-wpla7-polling
+
       - name: Verify test count (regression guard)
         run: |
           COUNT=$(./tests/run_tests --reporter compact 2>&1 | grep -c "passed")
@@ -223,7 +227,7 @@ jobs:
           EOF
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           body_path: release_notes.md
           # No firmware binaries attached — they are compiled with placeholder credentials
