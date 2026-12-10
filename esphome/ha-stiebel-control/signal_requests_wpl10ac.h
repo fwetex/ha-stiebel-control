@@ -32,19 +32,19 @@
 
 extern const SignalRequest signalRequests[] = {
     SIGNAL_REQUESTS_BASE  // date/time, EVU lock, operating mode, energy counters
-    {"WW_ECO",                              FREQ_1MIN,  cm_manager    }, // DHW eco mode (was a YAML poller, #98)
+    {"WW_ECO",                     FREQ_1MIN,  cm_manager    }, // DHW eco mode (was a YAML poller, #98)
 
     // ========================================================================
     // BOILER / KESSEL (0x180)
     // ========================================================================
-    {"AUSSENTEMP",                          FREQ_30S,   cm_kessel     },
-    {"RUECKLAUFISTTEMP",                    FREQ_30S,   cm_kessel     },
-    {"HILFSKESSELSOLL",                     FREQ_30S,   cm_kessel     },
-    {"KESSELSOLLTEMP",                      FREQ_30S,   cm_kessel     },
-    {"SPEICHERISTTEMP",                     FREQ_30S,   cm_kessel     }, // DHW actual temperature
-    {"SPEICHERSOLLTEMP",                    FREQ_10MIN, cm_kessel     },
-    {"EINSTELL_SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel_canb},
-    {"EINSTELL_SPEICHERSOLLTEMP2",          FREQ_10MIN, cm_kessel_canb},
+    {"AUSSENTEMP",                 FREQ_30S,   cm_kessel     },
+    {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_kessel     },
+    {"HILFSKESSELSOLL",            FREQ_30S,   cm_kessel     },
+    {"KESSELSOLLTEMP",             FREQ_30S,   cm_kessel     },
+    {"SPEICHERISTTEMP",            FREQ_30S,   cm_kessel     }, // DHW actual temperature
+    {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel     },
+    {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
+    {"EINSTELL_SPEICHERSOLLTEMP2", FREQ_10MIN, cm_kessel_canb},
 
     // ========================================================================
     // HEATING MODULE (0x500) — compressor/defrost state, verified
@@ -68,24 +68,13 @@ extern const SignalRequest signalRequests[] = {
     // 0 while a defrost runs (calculated abtauung_laeuft), the same source the WPL13E uses.
     // Both registers answer on 0x500 (280 s / 5494 on 2026-12-08); that the duration drops to
     // 0 during a defrost is still to be observed on a WPM3.
-    {"ZEITDAUER_LETZTE_ABTAUUNG",           FREQ_1MIN,  cm_heizmodul  },
+    {"ZEITDAUER_LETZTE_ABTAUUNG",  FREQ_1MIN,  cm_heizmodul  },
 
     // ========================================================================
     // ROOM SETPOINTS — single member (MANAGER) to avoid duplicate/-255 entities
     // ========================================================================
-    {"RAUMSOLLTEMP_I",                      FREQ_30S,   cm_manager    },
-    {"RAUMSOLLTEMP_NACHT",                  FREQ_30S,   cm_manager    },
-
-    // ========================================================================
-    // DEFROST DIAGNOSTICS — read-only, semantics unverified on WPL 10 AC
-    // ========================================================================
-    // No write path and no button: ABTAUEN_EINLEITEN (0x4f2d) stays untouched because its
-    // write value is unknown. Only these three answer on HEIZMODUL 0x500 (scan 2026-12-08);
-    // ABTAU_FROSTSCHUTZ answered 0x8000 there and the other defrost registers of the table
-    // did not answer on any member, so they stay out. 1/min because a defrost lasts ~3.6 min.
-    {"ELEKTRONISCHE_ABTAUBEDARFSERKENNUNG", FREQ_1MIN,  cm_heizmodul  },
-    {"ELEKTRONISCHE_ABTAUENDEERKENNUNG",    FREQ_1MIN,  cm_heizmodul  },
-    {"TEMPERATURDIFFERENZ_ABTAUAUSLOESUNG", FREQ_1MIN,  cm_heizmodul  },
+    {"RAUMSOLLTEMP_I",             FREQ_30S,   cm_manager    },
+    {"RAUMSOLLTEMP_NACHT",         FREQ_30S,   cm_manager    },
 
     // ========================================================================
     // ENERGY COUNTERS (HEIZMODUL 0x500) — verified
