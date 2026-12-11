@@ -4331,3 +4331,270 @@ TEST_CASE("bus analysis: without can_debug the members scan and raw read start n
 
 #include "wpm_boot_cases.inc"
 #include "wpm_energy_restart_cases.inc"
+
+// ============================================================================
+// SETTINGS BACKUP (backup.h) — snapshot of the writable settings and the
+// restore through the paced write queue.
+//
+// Model independence: the suite runs for every model (CI matrix). Assertions
+// only use rows that apply on every model (EINSTELL_SPEICHERSOLLTEMP,
+// PROGRAMMSCHALTER) and derive expected values with the same helpers the
+// firmware uses (resolveSignalRoute, wpmProgramProtocolValue), never from a
+// hardcoded member. Each test resets the module state it touches; this TU is
+// shared with the CAN chain tests above.
+// ============================================================================
+
+
+#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
+
+// ============================================================================
+// HELPERS — each test TU has its own copy of the header statics, but tests
+// inside this file share them, so every test resets first.
+// ============================================================================
+
+static void resetBackupState() {
+    fake_millis() = 0;
+    fake_can().sent.clear();
+    mqtt_client_instance().clear();
+    mqtt_client_instance().connected = true;
+    mqtt_client_instance().fail_publish = false;
+    pacedWriteCount = 0;
+    pacedWriteDone = nullptr;
+    pacedSentBefore = false;
+    resetStateCache();
+    resetWriteCache();
+    backupRestore = BackupRestoreJob{};
+}
+
+// Fill the state cache the way the receive path does, so the snapshot sees values.
+static void cacheState(CanMemberType member, const char* signal, const char* value) {
+    publishMqttState(CanMembers[member], GetElsterIndex(signal), value);
+}
+
+// Route a DHW setpoint write the way the firmware does and cache its value under
+// the member the state topic uses.
+static void cacheDhwSetpoint(const char* value) {
+    const ElsterIndex* dhw = GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP");
+    const SignalRoute route = resolveSignalRoute(dhw->Index, cm_manager);
+    publishMqttState(CanMembers[route.stateMember], dhw, value);
+}
+
+static const CanMember& dhwWriteMember() {
+    const ElsterIndex* dhw = GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP");
+    return CanMembers[resolveSignalRoute(dhw->Index, cm_manager).writeMember];
+}
+
+static const WritableSelectConfig& programmschalterConfig() {
+    for (size_t i = 0; i < WRITABLE_SELECT_COUNT; i++)
+        if (strcmp(writableSelects[i].signalName, "PROGRAMMSCHALTER") == 0) return writableSelects[i];
+    REQUIRE(false);
+    return writableSelects[0];
+}
+
+// A valid PROGRAMMSCHALTER option label, taken from the config so the test is
+// model-independent (the WPM3 calls it "Programmierbetrieb", the WPM2 "Automatik").
+static std::string progOption(size_t k) { return programmschalterConfig().options[k]; }
+static std::string progValue(size_t k) {
+    return wpmProgramProtocolValue("PROGRAMMSCHALTER", progOption(k));
+}
+
+static const FakeMqttClient::Published* findPublished(const char* topic) {
+    const FakeMqttClient::Published* found = nullptr;
+    for (const auto& m : mqtt_client_instance().messages)
+        if (m.topic == topic) found = &m;   // the last one: progress carries several
+    return found;
+}
+
+// Drive one paced write through send + settled read-back to completion.
+static void completeFirstPacedWrite(const char* readBackValue) {
+    pacedWriteStep();                       // sends (first write, no gap applies)
+    fake_millis() += PACED_WRITE_VERIFY_MS + 1;
+    pacedWriteNoteValue(*pacedWrites[0].readCm, pacedWrites[0].ei, readBackValue);
+    pacedWriteStep();                       // verifies and completes
+}
+
+// ============================================================================
+// SNAPSHOT
+// ============================================================================
+
+TEST_CASE("backup/get snapshots the writable settings from the state cache", "[backup]") {
+    resetBackupState();
+    cacheDhwSetpoint("52");
+    cacheState(cm_manager, "PROGRAMMSCHALTER", progOption(0).c_str());
+
+    backupGetCommand("");
+
+    const auto* msg = findPublished(HA_TOPIC_ROOT "/backup/data");
+    REQUIRE(msg != nullptr);
+    CHECK(msg->retained == false);
+    // The DHW key carries the member the state topic uses (model routing)
+    CHECK(msg->payload.find(std::string("\"") + dhwWriteMember().Name +
+                            "/EINSTELL_SPEICHERSOLLTEMP\":52") != std::string::npos);
+    CHECK(msg->payload.find("\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) + "\"") !=
+          std::string::npos);
+}
+
+TEST_CASE("backup/get skips SG Ready, unknown -255 and unannounced rows", "[backup]") {
+    resetBackupState();
+    cacheState(cm_manager, "PROGRAMMSCHALTER", progOption(0).c_str());
+    // SG Ready values are ESP-side, and -255 is the device's "unknown"
+    cacheState(cm_manager, "SG_READY_BOOST_STATE3", "5.0");
+    cacheDhwSetpoint("-255");
+
+    backupGetCommand("");
+
+    const auto* msg = findPublished(HA_TOPIC_ROOT "/backup/data");
+    REQUIRE(msg != nullptr);
+    CHECK(msg->payload.find("EINSTELL_SPEICHERSOLLTEMP") == std::string::npos);
+    CHECK(msg->payload.find("SG_READY") == std::string::npos);
+    CHECK(msg->payload.find("\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) + "\"") !=
+          std::string::npos);
+}
+
+// ============================================================================
+// RESTORE
+// ============================================================================
+
+TEST_CASE("restore queues validated rows in the paced write queue", "[backup]") {
+    resetBackupState();
+    const std::string payload =
+        "{\"MANAGER/EINSTELL_SPEICHERSOLLTEMP\":52,\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) +
+        "\"}";
+
+    backupRestoreCommand(payload);
+
+    CHECK(backupRestore.active);
+    CHECK(backupRestore.total == 2);
+    CHECK(backupRestore.skippedCount == 0);
+    REQUIRE(pacedWriteCount == 2);
+
+    // First row: the DHW setpoint, written to the member the model routes it to
+    CHECK(pacedWrites[0].ei == GetElsterIndex("EINSTELL_SPEICHERSOLLTEMP"));
+    CHECK(pacedWrites[0].writeCm == &dhwWriteMember());
+    CHECK(std::string(pacedWrites[0].value) == "52");
+
+    // Second row: the select, mapped through the protocol label like the set command
+    const WritableSelectConfig& sel = programmschalterConfig();
+    CHECK(pacedWrites[1].ei == GetElsterIndex("PROGRAMMSCHALTER"));
+    CHECK(pacedWrites[1].writeCm == &CanMembers[sel.member]);
+    CHECK(std::string(pacedWrites[1].value) == progValue(0));
+}
+
+TEST_CASE("restore completes with per-write progress and a final summary", "[backup]") {
+    resetBackupState();
+    backupRestoreCommand("{\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) + "\"}");
+    REQUIRE(backupRestore.active);
+    REQUIRE(pacedWriteCount == 1);
+
+    mqtt_client_instance().clear();
+    completeFirstPacedWrite(pacedWrites[0].value);
+
+    CHECK_FALSE(backupRestore.active);
+    CHECK(pacedWriteDone == nullptr);
+    CHECK(backupRestore.done == 1);
+    CHECK(backupRestore.okCount == 1);
+    CHECK(backupRestore.failedCount == 0);
+    const auto* summary = findPublished(HA_TOPIC_ROOT "/backup/progress");
+    REQUIRE(summary != nullptr);
+    CHECK(summary->payload.find("\"total\":1") != std::string::npos);
+    CHECK(summary->payload.find("\"ok\":1") != std::string::npos);
+}
+
+TEST_CASE("a read-back mismatch counts the row as failed", "[backup]") {
+    resetBackupState();
+    backupRestoreCommand("{\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) + "\"}");
+    REQUIRE(pacedWriteCount == 1);
+    const auto* ei = pacedWrites[0].ei;
+    const CanMember* readCm = pacedWrites[0].readCm;
+
+    // The heat pump keeps answering something else: the write goes out twice
+    // (PACED_WRITE_TRIES) and then the row fails.
+    pacedWriteStep();
+    fake_millis() += PACED_WRITE_VERIFY_MS + 1;
+    pacedWriteNoteValue(*readCm, ei, "mismatch");
+    pacedWriteStep();                        // mismatch -> resend
+    fake_millis() += PACED_WRITE_VERIFY_MS + 1;
+    pacedWriteNoteValue(*readCm, ei, "mismatch");
+    mqtt_client_instance().clear();
+    pacedWriteStep();                        // failed after two sends
+
+    CHECK(backupRestore.done == 1);
+    CHECK(backupRestore.failedCount == 1);
+    CHECK_FALSE(backupRestore.active);
+    const auto* summary = findPublished(HA_TOPIC_ROOT "/backup/progress");
+    REQUIRE(summary != nullptr);
+    CHECK(summary->payload.find("\"failed\":1") != std::string::npos);
+}
+
+TEST_CASE("restore skips rows that do not apply or are malformed", "[backup]") {
+    resetBackupState();
+    backupRestoreCommand(
+        "{\"MANAGER/UNKNOWN_SIGNAL\":5,"
+        "\"NOSUCHMEMBER/EINSTELL_SPEICHERSOLLTEMP\":52,"
+        "\"MANAGER/EINSTELL_SPEICHERSOLLTEMP\":9999,"
+        "\"MANAGER/PROGRAMMSCHALTER\":\"Nonsense\","
+        "\"MANAGER/SG_READY_STATE\":\"Aus\","
+        "\"MANAGER/PROGRAMMSCHALTER\":\"" +
+        progOption(0) + "\"}");
+
+    CHECK(backupRestore.total == 1);  // only PROGRAMMSCHALTER survives
+    CHECK(backupRestore.skippedCount == 5);
+    CHECK(pacedWriteCount == 1);
+    CHECK(std::string(pacedWrites[0].ei->Name) == "PROGRAMMSCHALTER");
+}
+
+TEST_CASE("malformed restore payloads are refused without queueing anything", "[backup]") {
+    resetBackupState();
+
+    backupRestoreCommand("{not json");
+    CHECK_FALSE(backupRestore.active);
+    CHECK(pacedWriteCount == 0);
+    const auto* err = findPublished(HA_TOPIC_ROOT "/backup/progress");
+    REQUIRE(err != nullptr);
+    CHECK(err->payload.find("malformed") != std::string::npos);
+
+    resetBackupState();
+    backupRestoreCommand("{\"MANAGER/PROGRAMMSCHALTER\":}");
+    CHECK_FALSE(backupRestore.active);
+    CHECK(pacedWriteCount == 0);
+}
+
+TEST_CASE("a second restore is refused while one is active", "[backup]") {
+    resetBackupState();
+    backupRestoreCommand("{\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(0) + "\"}");
+    CHECK(backupRestore.active);
+
+    backupRestoreCommand("{\"MANAGER/PROGRAMMSCHALTER\":\"" + progOption(1) + "\"}");
+    CHECK(backupRestore.total == 1);  // the first job is untouched
+    CHECK(pacedWriteCount == 1);
+    const auto* err = findPublished(HA_TOPIC_ROOT "/backup/progress");
+    REQUIRE(err != nullptr);
+    CHECK(err->payload.find("busy") != std::string::npos);
+}
+
+// ============================================================================
+// PAYLOAD PARSER
+// ============================================================================
+
+TEST_CASE("parse accepts whitespace and rejects broken shapes", "[backup][parse]") {
+    std::vector<std::pair<std::string, std::string>> rows;
+
+    CHECK(backupParsePayload(" { \"MANAGER/X\" : 12 , \"MANAGER/Y\":\"A B\" } ", rows));
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].first == "MANAGER/X");
+    CHECK(rows[0].second == "12");
+    CHECK(rows[1].second == "A B");
+
+    rows.clear();
+    CHECK(backupParsePayload("{}", rows));
+    CHECK(rows.empty());
+
+    rows.clear();
+    CHECK_FALSE(backupParsePayload("{\"A\":}", rows));
+    CHECK_FALSE(backupParsePayload("{\"A\":12", rows));
+    CHECK_FALSE(backupParsePayload("12", rows));
+    CHECK_FALSE(backupParsePayload("{\"A\":12,}", rows));
+}

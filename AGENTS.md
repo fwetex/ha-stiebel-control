@@ -213,6 +213,7 @@ above it. The shared configuration is only the build flags, `config.h` (`HA_TOPI
 | `sg_ready_io.h` | ESPHome adapter of `SgReadyController` (NVS, paced writes, MQTT), SG Ready commands |
 | `time_programs.h` | WPMW II time programs in HA (one text per day) |
 | `set_commands.h` | `handleSetCommand()`: every `<root>/<A>/<B>/set` topic |
+| `backup.h` | settings backup/restore (`backup/get`, `backup/restore`, progress on `backup/progress`) |
 | `fault_list.h` | manager fault list, `faultRemedy()` |
 | `republish.h` | discovery and state republish after an MQTT connect or HA birth message |
 | `wpm_display_counters.h` | WPM display counter integration; includes can_io, calculated and energy |

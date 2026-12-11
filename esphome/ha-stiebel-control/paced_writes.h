@@ -38,6 +38,9 @@ static PacedWrite pacedWrites[PACED_WRITE_QUEUE_LEN];
 static size_t pacedWriteCount = 0;
 static uint32_t pacedLastSendMs = 0;
 static bool pacedSentBefore = false;
+// Optional observer for batch writers (backup.h): called once the entry leaves the queue,
+// with ok = the settled read-back matched after the last send.
+inline void (*pacedWriteDone)(const CanMember& cm, const ElsterIndex& ei, bool ok) = nullptr;
 
 inline bool queuePacedWrite(const CanMember* writeCm, const CanMember* readCm,
                             const ElsterIndex* ei, const char* value) {
@@ -129,6 +132,7 @@ inline void pacedWriteStep() {
         ESP_LOGW("WRITE_Q", "%s %s = %s failed after %u sends (read \"%s\")", p.writeCm->Name, p.ei->Name,
                  p.value, (unsigned)p.tries, p.haveReadBack ? p.readBack : "nothing");
     }
+    if (pacedWriteDone) pacedWriteDone(*p.writeCm, *p.ei, ok);
     for (size_t j = 1; j < pacedWriteCount; j++) pacedWrites[j - 1] = pacedWrites[j];
     pacedWriteCount--;
 }

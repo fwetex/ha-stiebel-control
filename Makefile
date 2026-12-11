@@ -102,7 +102,6 @@ test-wpl9-polling:
 test-wpla7-polling:
 	$(CXX) $(CXXFLAGS) -DHA_DEVICE_MODEL=wpla7 tests/wpla7_polling_test.cpp $(ELSTER_SRCS) -o tests/run_wpla7_polling
 	./tests/run_wpla7_polling
-
 TEST_EXTRA_OBJS = $(patsubst tests/%.cpp,tests/%.o,$(TEST_EXTRA))
 # Every object includes these headers (ElsterTable.h is compiled into KElsterTable.o)
 TEST_HDRS = $(wildcard esphome/ha-stiebel-control/*.h esphome/ha-stiebel-control/elster/*.h tests/*.h tests/*.inc tools/*.h)

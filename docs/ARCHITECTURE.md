@@ -46,6 +46,7 @@ ha-stiebel-control/
 │       ├── sg_ready_io.h                   # SG Ready glue (ESPHome adapter, commands)
 │       ├── time_programs.h                 # WPMW II time programs in HA
 │       ├── set_commands.h                  # MQTT set dispatcher handleSetCommand()
+│       ├── backup.h                  # Snapshot/restore of the writable settings
 │       ├── fault_list.h                    # Manager fault list
 │       ├── republish.h                     # Discovery/state republish after a connect
 │       ├── sg_ready_controller.h           # SG Ready state machine (pure C++, testable)
@@ -159,6 +160,7 @@ modules and not listed.
 | `sg_ready_io.h` | ESPHome adapter of `SgReadyController` (`sg_ready_controller.h`), SG Ready commands | signal_route, mqtt_publish, paced_writes, writables |
 | `time_programs.h` | WPMW II time programs in Home Assistant (parsing: `dhw_program.h`) | signal_route, mqtt_publish, discovery, paced_writes |
 | `set_commands.h` | Dispatcher of every `<root>/<A>/<B>/set` command | can_io, writables, sg_ready_io, time_programs |
+| `backup.h` | Snapshot (`backup/get` → `backup/data`) and paced restore (`backup/restore` → `backup/progress`) of the writable settings | set_commands, paced_writes, mqtt_publish |
 | `fault_list.h` | Fault list of the manager, remedy texts | can_io, bus_scan, mqtt_publish, discovery |
 | `republish.h` | Discovery and state republish after an MQTT connect or HA birth message | mqtt_publish, discovery, writables, calculated, energy, time_programs |
 | `wpm_display_counters.h` | WPM display counter integration; includes can_io, calculated and energy |

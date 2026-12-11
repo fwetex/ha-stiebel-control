@@ -70,6 +70,19 @@ inline bool handleNumberCommand(const WritableNumberConfig& c, CanMemberType mem
     return true;
 }
 
+// WPL9 keeps the WPM3 protocol names on the bus and the display labels in HA
+// (lang_base.h LNAME_OPT_*). The set command accepts the display label and writes the
+// protocol value; the settings backup (backup.h) restores it the same way.
+inline const char* wpmProgramProtocolValue(const char* signalName, const std::string& payload) {
+    if (!(kModel.wpmProgramLabels && strcmp(signalName, "PROGRAMMSCHALTER") == 0)) return payload.c_str();
+    if (payload == "Automatik") return "Programmbetrieb";
+    if (payload == "Tagbetrieb") return "Komfortbetrieb";
+    if (payload == "Absenkbetrieb") return "ECO-Betrieb";
+    if (payload == "Bereitschaft") return "Bereitschaftsbetrieb";
+    if (payload == "Warmwasser") return "Warmwasserbetrieb";
+    return payload.c_str();
+}
+
 inline bool handleSelectCommand(const WritableSelectConfig& c, const std::string& payload) {
     publishWritableSelectDiscovery(c);
     if (strcmp(c.signalName, "SG_READY_STATE") == 0) {
@@ -87,19 +100,7 @@ inline bool handleSelectCommand(const WritableSelectConfig& c, const std::string
         if (!ok) ESP_LOGW("MQTT_CMD", "Invalid SG Ready state 2 mode: %s", payload.c_str());
         return ok;
     }
-    const char* v = payload.c_str();
-    if (kModel.wpmProgramLabels && strcmp(c.signalName, "PROGRAMMSCHALTER") == 0) {
-        if (payload == "Automatik")
-            v = "Programmbetrieb";
-        else if (payload == "Tagbetrieb")
-            v = "Komfortbetrieb";
-        else if (payload == "Absenkbetrieb")
-            v = "ECO-Betrieb";
-        else if (payload == "Bereitschaft")
-            v = "Bereitschaftsbetrieb";
-        else if (payload == "Warmwasser")
-            v = "Warmwasserbetrieb";
-    }
+    const char* v = wpmProgramProtocolValue(c.signalName, payload);
     writeSignal(&CanMembers[c.member], GetElsterIndex(c.signalName), v);
     readSignal(&CanMembers[c.member], c.signalName);
     return true;

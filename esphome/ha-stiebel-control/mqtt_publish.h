@@ -143,6 +143,15 @@ inline bool publishStateCached(uint32_t hash, const char* topicOrMember, const c
     return false;
 }
 
+// Last value cached for a raw signal (what updateSensor last decoded), "" when unknown.
+// The settings backup (backup.h) snapshots exactly what Home Assistant was shown.
+inline bool mqttCachedState(const CanMember& cm, const char* signalName, char* out, size_t outSize) {
+    StateCacheEntry* e = stateCacheFind(rawStateHash(cm, signalName), cm.Name, signalName);
+    if (!e || e->value[0] == '\0') return false;
+    snprintf(out, outSize, "%s", e->value);
+    return true;
+}
+
 // Calculated sensor state (topic is a string literal / CalculatedSensorConfig field)
 inline bool publishCalculatedState(const char* topic, const char* value) {
     return publishStateCached(elsterNameHash(topic), topic, nullptr, topic, value);

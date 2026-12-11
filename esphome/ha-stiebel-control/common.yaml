@@ -88,6 +88,7 @@ esphome:
     - sg_ready_io.h
     - time_programs.h
     - set_commands.h
+    - backup.h
     - fault_list.h
     - republish.h
     - wpm_display_counters.h
@@ -255,6 +256,16 @@ mqtt:
 
     # Every "<root>/<A>/<B>/set" command (writable numbers, selects, time programs) is
     # subscribed once in on_boot and dispatched by handleSetCommand() (#92).
+
+    # Snapshot of the writable settings (backup.h): <root>/backup/data, flat JSON
+    # "MEMBER/SIGNAL" -> value. Restore takes the same payload back and writes it
+    # through the paced queue; progress and the summary go to <root>/backup/progress.
+    - topic: ${device_name}/backup/get
+      then:
+        - lambda: backupGetCommand(x);
+    - topic: ${device_name}/backup/restore
+      then:
+        - lambda: backupRestoreCommand(x);
 #########################################
 #                                       #
 #   INTERVAL TIMER                      #

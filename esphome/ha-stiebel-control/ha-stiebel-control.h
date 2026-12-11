@@ -52,6 +52,7 @@
 #include "sg_ready_io.h"
 #include "time_programs.h"
 #include "set_commands.h"
+#include "backup.h"
 #include "fault_list.h"
 #include "republish.h"
 #include "wpm_display_counters.h"

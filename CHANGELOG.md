@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- **The writable settings can be backed up and restored over MQTT.** `<device_name>/backup/get`
+  publishes a snapshot of every writable setpoint and mode exactly as Home Assistant was last shown
+  it (topic `<device_name>/backup/data`); `<device_name>/backup/restore` takes the same payload back
+  and writes it to the heat pump one value at a time through the paced write queue, with a verified
+  read-back per value (progress and a final summary on `<device_name>/backup/progress`). This makes
+  the tuned state recoverable after a device replacement or a WPM reset. SG Ready values are not
+  part of it (they live on the ESP), and values the model does not apply are skipped, so a snapshot
+  restores on another model without writing unknown registers.
 - **WPL 10 AC: the fault code is visible in Home Assistant.** The model polls `FEHLERMELDUNG`
   (0x0001) once a minute from the heating module, the same source the WPL13E and TTL 33 use, and
   publishes the code as its plain text from the `ErrorList` ("Keine Stoerung" while there is no
