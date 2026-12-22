@@ -30,6 +30,7 @@
 #include "config.h"
 #include "signal_requests_base.h"
 
+// clang-format off: hand-aligned table, one changed row would reformat all of it (AGENTS.md)
 extern const SignalRequest signalRequests[] = {
     SIGNAL_REQUESTS_BASE  // date/time, EVU lock, operating mode, energy counters
     {"WW_ECO",                     FREQ_1MIN,  cm_manager    }, // DHW eco mode (was a YAML poller, #98)
@@ -79,8 +80,9 @@ extern const SignalRequest signalRequests[] = {
     // ========================================================================
     // ENERGY COUNTERS (HEIZMODUL 0x500) — verified
     // ========================================================================
-    SIGNAL_REQUESTS_ENERGY_IWS  // daily and total energy counters (signal_requests_base.h)
+    SIGNAL_REQUESTS_ENERGY_IWS   // daily and total energy counters (signal_requests_base.h)
 };
+// clang-format on
 
 extern const size_t SIGNAL_REQUEST_COUNT_VALUE = sizeof(signalRequests) / sizeof(SignalRequest);
 

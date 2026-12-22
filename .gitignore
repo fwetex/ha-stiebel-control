@@ -3,6 +3,8 @@
 tests/run_tests
 tests/run_wpl9_polling
 tests/run_wpla7_polling
+tests/run_wpl10ac_polling
+tests/run_wpc7_polling
 tests/*.o
 tests/.build-flags
 tests/*.obj

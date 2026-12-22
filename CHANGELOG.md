@@ -29,6 +29,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   The calculated binary sensor existed for every model but could never switch on here, because
   nothing polled its input. Verified on the WPL 10 AC (`…/ABTAUUNGAKTIV` stays off, the duration
   answered 280 s).
+- `wpc7`: energy counters and COP are now available. This model has no HEIZMODUL node (0x500),
+  so the counters are read from KESSEL (0x180) instead; the daily and total heat and
+  electricity values and the calculated COP appear in Home Assistant. Verified on a WPC7
+  (2026-12-09). No action needed — the entities are created automatically. The SUM_MWH
+  counters only change at 1000 kWh boundaries, so a short test cannot observe them moving
+  ([#179](https://github.com/bullitt186/ha-stiebel-control/issues/179), thanks to
+  @sebastiankutschbach, [#175](https://github.com/bullitt186/ha-stiebel-control/pull/175)).
 - **The heat pump clock is set from one timestamp.** The button "WPM Datum & Uhrzeit übernehmen"
   writes Home Assistant's current date and time, and `<device_name>/datetime/set` takes
   `YYYY-MM-DD HH:MM:SS` for scripts and automations. Both validate the timestamp before writing
@@ -66,6 +73,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   thanks to @bastard-GIT, [#169](https://github.com/bullitt186/ha-stiebel-control/pull/169)). The
   NHZ part is not checked on this unit: its NHZ heat meters stay at 0. The `wpl9` mode labels
   (`wpmProgramLabels`) are not enabled for `wpla7`, which keeps the WPM3 names.
+- **`make check` and `make compile`/`make upload` keep their own build directories.** The two board
+  variants share `.esphome/build/heatingpump` (every entry point is named `heatingpump`), so
+  alternating them swaps `IDF_TARGET` in place: ESPHome (2026.11.x) notices and cleans, so the
+  build stays correct, but every alternation pays a full clean rebuild (~30 s) instead of an
+  incremental one (~1 s). The classic-ESP32 variant and the deprecated `compile-s2` alias now
+  build into `.esphome/build-esp32`.
 
 ### Removed
 
@@ -103,6 +116,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - **WPL 10 AC: the EVU lock wrote an operating mode the WPM3 refuses.** State 1 sent
   `Bereitschaft` (the WPM2 label); the WPM3 expects `Bereitschaftsbetrieb`, and
   `TranslateString()` refused the frame, so the standby command never reached the bus.
+- Contributors: the format check (`tests/check_format.py`, also run by the agent stop hook) now fails
+  when `git-clang-format` is not installed. Before, it reported "ok" without checking the C++ lines.
+  Install the tools with `pip install -r requirements-ci.txt`.
 
 ### Upgrade notes
 
