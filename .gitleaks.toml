@@ -1,0 +1,27 @@
+# Gitleaks configuration for the fork (inherits gitleaks' default rules).
+#
+# The five findings in this fork's history are all inherited from the shared
+# upstream history and are not credentials of this installation:
+#   - esphome/ci_secrets.yaml: the committed credential-free CI stub
+#     (placeholder api_encryption_key, commits e7efa5ba and c5bd8282)
+#   - heatingpump.yaml / heatingpump_en.yaml: the public sample API key from
+#     the upstream initial commit and its 2024 English translation
+#     (commits 81ec05d6 and f18868f1)
+#   - esphome/wifi.yaml: a commented-out example Wi-Fi block from the 2025
+#     upstream import (commit 6e5c8ea4)
+# Allowlisting these specific historical commits keeps the weekly secret scan
+# useful for anything new without rewriting shared upstream history.
+#
+# (Values are intentionally not repeated here.)
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Upstream-history false positives (sample keys, example Wi-Fi comment, CI stub)"
+commits = [
+  "81ec05d68184a599195fbbcbefbbaa927a4a2c8e",
+  "f18868f1af223e626afb4efedce1bdf0d10594b5",
+  "6e5c8ea4a70e877dce8b4575790fb26d4ec0adbe",
+  "c5bd8282a4b4d81097e7834775a0964416e22a7d",
+  "e7efa5ba43d5d5083876c5f0f53cba6adfdac6d6",
+]
